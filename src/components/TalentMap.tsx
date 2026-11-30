@@ -96,11 +96,11 @@ export function TalentMap({ talents, areas, canEdit, canAnalyze = false, selecte
         </div>
       </div>
       {canAnalyze && <TalentMapInsights key={JSON.stringify([lang, activeTech, company, insightSample])} area={activeTech} company={company} hasSample={insightSample.companies.length > 0} />}
+      {!canAnalyze && <p className="text-xs text-muted-foreground">{l("基于简历样本；主次方向可能重叠，交集不代表公司合作或实际投入。", "Based on CV samples; primary/secondary areas may overlap. Shared areas do not imply company collaboration or actual investment.")}</p>}
       <div className="border-t border-border/60 pt-3">
         <Button variant="ghost" size="sm" aria-expanded={showMoves} onClick={() => setShowMoves(!showMoves)}><ChevronDown className={`mr-2 h-4 w-4 transition-transform ${showMoves ? "rotate-180" : ""}`} />{l("人才流动", "Talent moves")}</Button>
         {showMoves && <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-2">{moves.length ? moves.map((mv) => <li key={mv.route} className="flex min-w-0 items-center gap-3"><span className="min-w-0 break-words">{mv.route}</span><span className="ml-auto text-xs text-muted-foreground">{mv.count}</span></li>) : <li className="text-xs text-muted-foreground">{l("暂无流动样本", "No movement samples")}</li>}</ul>}
       </div>
-      <p className="text-xs text-muted-foreground">{l("交集仅表示简历样本涉及相同研究方向，不代表公司合作或实际投入。", "Overlaps indicate shared research areas in CV samples, not company collaboration or actual investment.")}</p>
       {person && <Dialog open onOpenChange={(o) => !o && setPerson(null)}><DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-xl">
         <DialogHeader><DialogTitle>{person.name || l("待识别姓名", "Name pending")}</DialogTitle></DialogHeader>
         <p className="break-words text-sm text-muted-foreground">{[normalizeCompany(person.current_company), person.current_title || person.headline].filter(Boolean).join(" · ")}</p>

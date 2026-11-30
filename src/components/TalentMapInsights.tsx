@@ -35,7 +35,9 @@ export function TalentMapInsights({ area, company, hasSample }: { area: string |
           <p className="break-words text-sm leading-relaxed">{item.text}</p>
         </div>;
       })}
-      <p className="text-xs text-muted-foreground">{l(`基于当前筛选的 ${result.sample.sample} 位人才样本；主次方向可能重叠，不代表公司实际投入。`, `Based on ${result.sample.sample} talent samples in these filters; primary/secondary areas may overlap, not actual company investment.`)}</p>
     </div>}
+    <p className="text-xs text-muted-foreground">{result
+      ? l(`基于当前筛选的 ${result.sample.sample} 位人才样本；主次方向可能重叠，交集不代表公司合作或实际投入。`, `Based on ${result.sample.sample} talent samples in these filters; primary/secondary areas may overlap. Shared areas do not imply company collaboration or actual investment.`)
+      : l("基于简历样本；主次方向可能重叠，交集不代表公司合作或实际投入。", "Based on CV samples; primary/secondary areas may overlap. Shared areas do not imply company collaboration or actual investment.")}</p>
   </section>;
 }

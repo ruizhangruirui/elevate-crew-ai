@@ -242,7 +242,6 @@ export function TalentPoolBoard({ readOnly = false }: { readOnly?: boolean }) {
           <div className="card-glass flex flex-wrap items-center gap-2 border-brand/40 p-3">
             <Linkedin className="h-4 w-4 text-brand" />
             <span className="text-sm font-medium">{queue.i + 1} / {queue.ids.length} · {cur?.name ?? "—"}</span>
-            <span className="text-xs text-muted-foreground">{l("在领英点「更多 → 存为 PDF」，再上传到资料里", "On LinkedIn use More → Save to PDF, then upload it")}</span>
             <div className="ml-auto flex gap-2">
               <Button size="sm" variant="outline" disabled={!cur?.linkedin_url} onClick={() => cur?.linkedin_url && window.open(cur.linkedin_url, "_blank", "noopener")}>{l("打开领英", "Open LinkedIn")}</Button>
               <Button size="sm" variant="outline" disabled={!cur} onClick={() => cur && setEditing(cur)}>{l("上传资料", "Upload profile")}</Button>
@@ -313,7 +312,6 @@ export function TalentPoolBoard({ readOnly = false }: { readOnly?: boolean }) {
                       <h4 className="text-xs font-semibold">{l("TeamTailor 实际投递岗位", "TeamTailor applied positions")}</h4>
                       {t.teamtailor_applied_jobs.length > 0 ? <ul className="space-y-1">{t.teamtailor_applied_jobs.map((title) => <li key={title} className="break-words text-xs text-brand">{title}</li>)}</ul> : <p className="text-xs text-muted-foreground">{l("暂无同步的投递岗位记录", "No synced application records")}</p>}
                     </div>
-                    <p className="text-xs text-muted-foreground">{t.has_cv_text ? l("已有简历文字，可用于 AI 分析", "CV text available for AI") : l("暂无简历文字", "No CV text yet")}</p>
                     {highlights.length > 0 && <div className="space-y-1 border-l-2 border-brand/40 pl-2">
                       {highlights.map((h) => <p key={`${h.kind}-${h.institution ?? ""}`} className="break-words text-xs"><span className="font-semibold text-brand">{highlightLabel(h)}</span><span className="text-muted-foreground"> · {h.source === "ai" ? l("AI 摘要，待核实", "AI summary, unverified") : l("资料提及，待核实", "Profile mention, unverified")}</span><span className="mt-0.5 block text-muted-foreground">{h.evidence}</span></p>)}
                     </div>}
@@ -454,7 +452,7 @@ function ManageCategoriesDialog({ categories, counts, onClose, onChanged }: { ca
           <Button size="sm" disabled={busy || !newCat.trim()} onClick={add}><Plus className="mr-1 h-4 w-4" />{l("添加", "Add")}</Button>
         </div>
         {categories.length === 0 ? (
-          <p className="py-4 text-center text-sm text-muted-foreground">{l("还没有分类，先在上方添加一个。", "No categories yet — add one above.")}</p>
+          <p className="py-4 text-center text-sm text-muted-foreground">{l("暂无分类", "No categories")}</p>
         ) : (
           <ul className="divide-y divide-border/60">
             {categories.map((c) => (
