@@ -25,7 +25,7 @@ export function TalentMapInsights({ area, company, hasSample }: { area: string |
   };
   return <section className="space-y-3 border-t border-border/60 pt-4" aria-label={l("AI 洞察", "AI insights")}>
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h3 className="flex items-center gap-2 text-sm font-semibold"><Sparkles className="h-4 w-4 text-brand" />{l("AI 洞察", "AI insights")}</h3>
+      <h3 className="flex items-center gap-2 text-base font-semibold"><Sparkles className="h-4 w-4 text-brand" />{l("AI 洞察", "AI insights")}</h3>
       <div className="flex flex-wrap items-center gap-2"><AiProviderSelect value={provider} onChange={setProvider} /><Button variant="outline" size="sm" disabled={busy || !hasSample} onClick={run}>{busy ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Sparkles className="mr-1 h-4 w-4" />}{busy ? l("正在分析样本…", "Analyzing sample…") : result ? l("重新生成", "Regenerate") : l("生成洞察", "Generate insights")}</Button></div>
     </div>
     {error && <p role="alert" className="break-words text-sm text-destructive">{error}</p>}
@@ -36,7 +36,7 @@ export function TalentMapInsights({ area, company, hasSample }: { area: string |
         </div>;
       })}
     </div>}
-    <p className="text-xs text-muted-foreground">{result
+    <p className="text-xs leading-5 text-muted-foreground">{result
       ? l(`基于当前筛选的 ${result.sample.sample} 位人才样本；主次方向可能重叠，交集不代表公司合作或实际投入。`, `Based on ${result.sample.sample} talent samples in these filters; primary/secondary areas may overlap. Shared areas do not imply company collaboration or actual investment.`)
       : l("基于简历样本；主次方向可能重叠，交集不代表公司合作或实际投入。", "Based on CV samples; primary/secondary areas may overlap. Shared areas do not imply company collaboration or actual investment.")}</p>
   </section>;
