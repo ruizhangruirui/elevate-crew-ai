@@ -1,3 +1,5 @@
+- [x] Add selected-talent Excel export with configurable columns from pool list and map talent details, sharing selection across views.
+- [ ] Verify Excel export through a real app-owned session (blocked: app-owned login unavailable).
 - [x] Add on-demand Talent Map AI insights from server-loaded filtered aggregate counts; reuse AI provider and preserve manager read-only access.
 - [ ] Verify map insights with real app-owned login and company AI (blocked: app-owned session unavailable).
 - [x] Use compact research-area/company dropdown filters; default to one populated area and respect company filter when opening talents.

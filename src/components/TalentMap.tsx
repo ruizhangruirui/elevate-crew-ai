@@ -12,8 +12,10 @@ import { buildTechLandscape, companyMoves, DEFAULT_TECH_AREAS, normalizeCompany 
 import type { TalentRow } from "@/lib/talent-pool";
 import { TalentMapInsights } from "@/components/TalentMapInsights";
 import { mapInsightSample } from "@/lib/talent-map-insights";
+import { Checkbox } from "@/components/ui/checkbox";
+import { TalentExport } from "@/components/TalentExport";
 
-export function TalentMap({ talents, areas, canEdit, canAnalyze = false, onChanged }: { talents: TalentRow[]; areas: string[]; canEdit: boolean; canAnalyze?: boolean; onChanged: () => void }) {
+export function TalentMap({ talents, areas, canEdit, canAnalyze = false, selected = new Set<string>(), onToggle, onSelectMany, onClearSelection, onChanged }: { talents: TalentRow[]; areas: string[]; canEdit: boolean; canAnalyze?: boolean; selected?: Set<string>; onToggle?: (id: string) => void; onSelectMany?: (ids: string[]) => void; onClearSelection?: () => void; onChanged: () => void }) {
   const { lang } = useI18n();
   const l = (zh: string, en: string) => (lang === "zh" ? zh : en);
   const landscape = useMemo(() => buildTechLandscape(talents, areas.length ? areas : [...DEFAULT_TECH_AREAS]), [talents, areas]);
@@ -67,7 +69,8 @@ export function TalentMap({ talents, areas, canEdit, canAnalyze = false, onChang
         <div className="min-w-0">
           {pick && selectedArea ? <section className="space-y-3">
             <div className="flex flex-wrap items-center gap-2"><Button variant="ghost" size="sm" onClick={() => setPick(null)}><ArrowLeft className="mr-1 h-4 w-4" />{l("返回版图", "Back to map")}</Button><h3 className="min-w-0 break-words text-sm font-semibold">{pick.area}{pick.company ? ` · ${pick.company}` : ""}</h3><span className="text-xs text-muted-foreground">{people.length} {l("位人才", "talents")}</span></div>
-            <ul className="divide-y divide-border/60">{people.map((t) => <li key={t.id}><Button variant="ghost" onClick={() => setPerson(t)} className="h-auto min-h-16 w-full justify-between gap-3 whitespace-normal px-2 py-3 text-left"><span className="min-w-0"><span className="block break-words font-semibold">{t.name || l("待识别姓名", "Name pending")}</span><span className="mt-1 block break-words text-xs font-normal text-muted-foreground">{[normalizeCompany(t.current_company), t.current_title || t.headline].filter(Boolean).join(" · ")}</span></span><Users className="h-4 w-4 shrink-0 text-brand" /></Button></li>)}</ul>
+            {onSelectMany && <div className="flex flex-wrap items-center gap-2"><Button variant="ghost" size="sm" disabled={!people.length} onClick={() => onSelectMany(people.map((t) => t.id))}>{l("选择当前人才", "Select these talents")}</Button><span className="text-xs text-muted-foreground">{l(`已选 ${selected.size} 人`, `${selected.size} selected`)}</span>{!!selected.size && <Button variant="ghost" size="sm" onClick={onClearSelection}>{l("取消选择", "Clear selection")}</Button>}<TalentExport talents={talents.filter((t) => selected.has(t.id))} /></div>}
+            <ul className="divide-y divide-border/60">{people.map((t) => <li key={t.id} className="flex items-center gap-2">{onToggle && <Checkbox aria-label={l("选择人才", "Select talent") + `: ${t.name || l("待识别姓名", "Name pending")}`} checked={selected.has(t.id)} onCheckedChange={() => onToggle(t.id)} />}<Button variant="ghost" onClick={() => setPerson(t)} className="h-auto min-h-16 min-w-0 flex-1 justify-between gap-3 whitespace-normal px-2 py-3 text-left"><span className="min-w-0"><span className="block break-words font-semibold">{t.name || l("待识别姓名", "Name pending")}</span><span className="mt-1 block break-words text-xs font-normal text-muted-foreground">{[normalizeCompany(t.current_company), t.current_title || t.headline].filter(Boolean).join(" · ")}</span></span><Users className="h-4 w-4 shrink-0 text-brand" /></Button></li>)}</ul>
             {!people.length && <p className="py-8 text-sm text-muted-foreground">{l("暂无人才样本", "No talent samples")}</p>}
           </section> : <div className={`grid gap-4 ${visible.length > 1 ? "xl:grid-cols-2" : "max-w-2xl"}`}>
             {visible.map((item) => {

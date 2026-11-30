@@ -18,6 +18,8 @@ import { AiProviderSelect } from "@/components/AiProviderSelect";
 import type { TalentRow } from "@/lib/talent-pool";
 import { TalentMap } from "@/components/TalentMap";
 import { QS_EDITION, talentHighlights } from "@/lib/talent-highlights";
+import { TalentExport } from "@/components/TalentExport";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const PAGE = 20;
 const scoreTone = (s: number | null) =>
@@ -133,7 +135,7 @@ export function TalentPoolBoard({ readOnly = false }: { readOnly?: boolean }) {
     return (
       <section className="space-y-3">
         {viewSwitch}
-        <TalentMap talents={data?.talents ?? []} areas={data?.techAreas ?? []} canEdit={!!data?.canEditAreas} canAnalyze={!readOnly} onChanged={refresh} />
+        <TalentMap talents={data?.talents ?? []} areas={data?.techAreas ?? []} canEdit={!!data?.canEditAreas} canAnalyze={!readOnly} selected={selected} onToggle={toggle} onSelectMany={(ids) => setSelected((prev) => new Set([...prev, ...ids]))} onClearSelection={() => setSelected(new Set())} onChanged={refresh} />
       </section>
     );
   }
@@ -252,7 +254,13 @@ export function TalentPoolBoard({ readOnly = false }: { readOnly?: boolean }) {
         );
       })()}
 
-      <p className="text-xs text-muted-foreground">{l(`共 ${rows.length} 人`, `${rows.length} people`)}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="mr-auto text-xs text-muted-foreground">{l(`共 ${rows.length} 人 · 已选 ${selected.size} 人`, `${rows.length} people · ${selected.size} selected`)}</p>
+        <Button variant="ghost" size="sm" disabled={!pageRows.length} onClick={() => setSelected((prev) => new Set([...prev, ...pageRows.map((t) => t.id)]))}>{l("选择本页", "Select page")}</Button>
+        <Button variant="ghost" size="sm" disabled={!rows.length} onClick={() => setSelected((prev) => new Set([...prev, ...rows.map((t) => t.id)]))}>{l("选择筛选结果", "Select filtered")}</Button>
+        {!!selected.size && <Button variant="ghost" size="sm" onClick={() => setSelected(new Set())}>{l("取消选择", "Clear selection")}</Button>}
+        <TalentExport talents={(data?.talents ?? []).filter((t) => selected.has(t.id))} />
+      </div>
       {isLoading && <p className="text-sm text-muted-foreground">{l("加载中…", "Loading…")}</p>}
 
       <div className="space-y-2">
@@ -263,7 +271,7 @@ export function TalentPoolBoard({ readOnly = false }: { readOnly?: boolean }) {
           return (
             <article key={t.id} className="card-glass overflow-hidden">
               <div className="flex items-center pl-3">
-              {!readOnly && <input type="checkbox" aria-label={t.name} className="h-4 w-4 accent-[var(--color-brand)]" checked={selected.has(t.id)} onChange={() => toggle(t.id)} />}
+              <Checkbox aria-label={l("选择人才", "Select talent") + `: ${t.name || l("待识别姓名", "Name pending")}`} checked={selected.has(t.id)} onCheckedChange={() => toggle(t.id)} />
               <button type="button" className="flex min-w-0 flex-1 items-center gap-3 p-3 text-left" onClick={() => setOpen(isOpen ? null : t.id)} aria-expanded={isOpen}>
                 <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${scoreTone(t.ai_score)}`}>{t.ai_score ?? "—"}</span>
                 <span className="min-w-0 flex-1">

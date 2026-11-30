@@ -8,3 +8,4 @@
 - Datalink offer approval is an env-configured adapter (DATALINK_* vars) storing request id/status on offer_requests; IT owns the API contract, so nothing is hard-coded.
 - Talent Map is a view over talent_pool (tech_area + text[] secondary) with a config_items area catalog the AI must choose from; a separate dataset would duplicate people and analyses.
 - Map insights reuse the shared AI provider and server-loaded aggregate counts only; company/area references are checked and filter changes discard stale UI results to avoid misleading sample claims.
+- Talent exports use authorized loaded rows and explicit string cells; prepare the browser workbook before a separate download click to preserve Safari user activation and prevent formula injection.
