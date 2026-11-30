@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { ArrowLeft, Building2, ChevronDown, Cpu, Settings2, Users, X } from "lucide-react";
+import { ArrowLeft, Building2, ChevronDown, ChevronRight, Cpu, Settings2, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -44,6 +44,7 @@ export function TalentMap({ talents, areas, canEdit, canAnalyze = false, selecte
 
   return (
     <div className="space-y-4">
+      <div hidden={!!pick}>
       <div className="grid gap-3 sm:grid-cols-2 sm:max-w-2xl">
         <div className="min-w-0 space-y-1.5">
           <label htmlFor="map-area" className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"><Cpu className="h-3.5 w-3.5" />{l("研究方向", "Research area")}</label>
@@ -61,12 +62,13 @@ export function TalentMap({ talents, areas, canEdit, canAnalyze = false, selecte
         </div>
       </div>
       {canEdit && <div className="flex max-w-2xl justify-end"><Button size="sm" variant="ghost" onClick={() => setEditAreas(true)}><Settings2 className="mr-1 h-4 w-4" />{l("编辑技术方向", "Edit tech areas")}</Button></div>}
+      </div>
       <div>
         <div className="min-w-0">
           {pick && selectedArea ? <section className="space-y-3">
             <div className="flex flex-wrap items-center gap-2"><Button variant="ghost" size="sm" onClick={() => setPick(null)}><ArrowLeft className="mr-1 h-4 w-4" />{l("返回版图", "Back to map")}</Button><h3 className="min-w-0 break-words text-sm font-semibold">{pick.area}{pick.company ? ` · ${pick.company}` : ""}</h3><span className="text-xs text-muted-foreground">{people.length} {l("位人才", "talents")}</span></div>
-            {onSelectMany && <div className="flex flex-wrap items-center gap-2"><Button variant="ghost" size="sm" disabled={!people.length} onClick={() => onSelectMany(people.map((t) => t.id))}>{l("选择当前人才", "Select these talents")}</Button><span className="text-xs text-muted-foreground">{l(`已选 ${selected.size} 人`, `${selected.size} selected`)}</span>{!!selected.size && <Button variant="ghost" size="sm" onClick={onClearSelection}>{l("取消选择", "Clear selection")}</Button>}<TalentExport talents={talents.filter((t) => selected.has(t.id))} /></div>}
-            <ul className="divide-y divide-border/60">{people.map((t) => <li key={t.id} className="flex items-center gap-2">{onToggle && <Checkbox aria-label={l("选择人才", "Select talent") + `: ${t.name || l("待识别姓名", "Name pending")}`} checked={selected.has(t.id)} onCheckedChange={() => onToggle(t.id)} />}<Button variant="ghost" onClick={() => setPerson(t)} className="h-auto min-h-16 min-w-0 flex-1 justify-between gap-3 whitespace-normal px-2 py-3 text-left"><span className="min-w-0"><span className="block break-words font-semibold">{t.name || l("待识别姓名", "Name pending")}</span><span className="mt-1 block break-words text-xs font-normal text-muted-foreground">{[normalizeCompany(t.current_company), t.current_title || t.headline].filter(Boolean).join(" · ")}</span></span><Users className="h-4 w-4 shrink-0 text-brand" /></Button></li>)}</ul>
+            {onSelectMany && <div className="flex flex-wrap items-center gap-2"><Button variant="ghost" size="sm" disabled={!people.length} onClick={() => onSelectMany(people.map((t) => t.id))}>{l("全选", "Select all")}</Button>{!!selected.size && <><Button variant="ghost" size="sm" onClick={onClearSelection}>{l("取消选择", "Clear selection")}</Button><TalentExport talents={talents.filter((t) => selected.has(t.id))} /></>}</div>}
+            <ul className="divide-y divide-border/60">{people.map((t) => <li key={t.id} className="flex items-center gap-2">{onToggle && <Checkbox aria-label={l("选择人才", "Select talent") + `: ${t.name || l("待识别姓名", "Name pending")}`} checked={selected.has(t.id)} onCheckedChange={() => onToggle(t.id)} />}<Button variant="ghost" onClick={() => setPerson(t)} className="h-auto min-h-16 min-w-0 flex-1 justify-between gap-3 whitespace-normal px-2 py-3 text-left"><span className="min-w-0"><span className="block break-words font-semibold">{t.name || l("待识别姓名", "Name pending")}</span>{(t.current_title || t.headline || (!pick.company && t.current_company)) && <span className="mt-1 block break-words text-sm font-normal text-muted-foreground">{[!pick.company && normalizeCompany(t.current_company), t.current_title || t.headline].filter(Boolean).join(" · ")}</span>}</span><ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" /></Button></li>)}</ul>
             {!people.length && <p className="py-8 text-sm text-muted-foreground">{l("暂无人才样本", "No talent samples")}</p>}
           </section> : <div className={`grid gap-4 ${visible.length > 1 ? "xl:grid-cols-2" : "max-w-2xl"}`}>
             {visible.map((item) => {
@@ -92,11 +94,13 @@ export function TalentMap({ talents, areas, canEdit, canAnalyze = false, selecte
           </div>}
         </div>
       </div>
+      <div hidden={!!pick}>
       {canAnalyze && <TalentMapInsights key={JSON.stringify([lang, activeTech, company, insightSample])} area={activeTech} company={company} hasSample={insightSample.companies.length > 0} />}
       {!canAnalyze && <p className="text-xs text-muted-foreground">{l("基于简历样本；主次方向可能重叠，交集不代表公司合作或实际投入。", "Based on CV samples; primary/secondary areas may overlap. Shared areas do not imply company collaboration or actual investment.")}</p>}
       <div className="border-t border-border/60 pt-3">
         <Button variant="ghost" size="sm" aria-expanded={showMoves} onClick={() => setShowMoves(!showMoves)}><ChevronDown className={`mr-2 h-4 w-4 transition-transform ${showMoves ? "rotate-180" : ""}`} />{l("人才流动", "Talent moves")}</Button>
         {showMoves && <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-2">{moves.length ? moves.map((mv) => <li key={mv.route} className="flex min-w-0 items-center gap-3"><span className="min-w-0 break-words">{mv.route}</span><span className="ml-auto text-xs text-muted-foreground">{mv.count}</span></li>) : <li className="text-xs text-muted-foreground">{l("暂无流动样本", "No movement samples")}</li>}</ul>}
+      </div>
       </div>
       {person && <Dialog open onOpenChange={(o) => !o && setPerson(null)}><DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-xl">
         <DialogHeader><DialogTitle>{person.name || l("待识别姓名", "Name pending")}</DialogTitle></DialogHeader>
