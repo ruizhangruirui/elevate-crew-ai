@@ -1,3 +1,5 @@
+- [x] Simplify Talent Map into technical overview → company/talent list → individual analysis; keep comparison and moves collapsed.
+- [ ] Verify simplified map in a real signed-in app session (blocked: app-owned login unavailable).
 - [x] Add technical-area landscape including secondary expertise and optional-name CV intake; 14 targeted tests passed.
 - [ ] Verify technical landscape and CV name extraction through signed-in UI (blocked: app-owned login unavailable; real CV/model response not tested).
 - [x] Correct TeamTailor per-position sync and account-wide Talent Pool pagination/identity; synthetic tests passed, real read-only checks returned 13 isolated applicants and 27,064 unique pool candidates.
