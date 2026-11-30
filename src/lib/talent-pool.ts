@@ -40,6 +40,8 @@ export type TalentRow = {
   education?: string[];
   previous_roles?: string[];
   contracted: boolean | null;
+  tech_area?: string | null;
+  tech_areas_secondary?: string[];
   ai_score: number | null;
   ai_summary: string | null;
   ai_directions: TalentDirection[];

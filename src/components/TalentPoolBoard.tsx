@@ -16,6 +16,7 @@ import { analyzeTalent, deleteTalent, renameTalentCategory, saveTalentCategoryCa
 import type { AiProvider } from "@/lib/ai.functions";
 import { AiProviderSelect } from "@/components/AiProviderSelect";
 import type { TalentRow } from "@/lib/talent-pool";
+import { TalentMap } from "@/components/TalentMap";
 import { QS_EDITION, talentHighlights } from "@/lib/talent-highlights";
 
 const PAGE = 20;
@@ -48,6 +49,7 @@ export function TalentPoolBoard({ readOnly = false }: { readOnly?: boolean }) {
   const [open, setOpen] = useState<string | null>(null);
   const [editing, setEditing] = useState<TalentRow | "new" | null>(null);
   const [manageCats, setManageCats] = useState(false);
+  const [view, setView] = useState<"list" | "map">("list");
   const [page, setPage] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
   const [aiProvider, setAiProvider] = useState<AiProvider | undefined>(undefined);
@@ -77,7 +79,7 @@ export function TalentPoolBoard({ readOnly = false }: { readOnly?: boolean }) {
       .filter((t) => !linkedinOnly || !!t.linkedin_url?.trim())
       .filter((t) => (t.ai_score ?? 0) >= Number(minScore))
       .filter((t) => roleFilter === "all" || t.ai_role_matches.some((m) => m.role_id === roleFilter))
-      .filter((t) => !s || [t.name, t.email, t.headline, t.location, t.current_title, t.current_company, ...(t.previous_companies ?? []), ...(t.education ?? []), ...(t.previous_roles ?? []), ...t.tags, ...t.teamtailor_applied_jobs, ...t.ai_directions.map((d) => d.direction)].some((v) => v?.toLowerCase().includes(s)))
+      .filter((t) => !s || [t.name, t.email, t.headline, t.location, t.current_title, t.current_company, ...(t.previous_companies ?? []), ...(t.education ?? []), ...(t.previous_roles ?? []), t.tech_area, ...(t.tech_areas_secondary ?? []), ...t.tags, ...t.teamtailor_applied_jobs, ...t.ai_directions.map((d) => d.direction)].some((v) => v?.toLowerCase().includes(s)))
       .sort((a, b) => (b.ai_score ?? -1) - (a.ai_score ?? -1));
   }, [data, q, source, minScore, roleFilter, showArchived, category, linkedinOnly]);
   const categories = useMemo(() => {
@@ -117,8 +119,28 @@ export function TalentPoolBoard({ readOnly = false }: { readOnly?: boolean }) {
 
   if (error) return <p className="text-sm text-destructive">{(error as Error).message}</p>;
 
+  const viewSwitch = (
+    <div className="inline-flex rounded-lg border border-border/60 bg-surface-raised/40 p-0.5 text-sm" role="tablist">
+      {(["list", "map"] as const).map((v) => (
+        <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)}
+          className={`rounded-md px-3 py-1 font-medium ${view === v ? "bg-brand text-white" : "text-muted-foreground hover:text-foreground"}`}>
+          {v === "list" ? l("列表", "List") : l("人才地图", "Talent Map")}
+        </button>
+      ))}
+    </div>
+  );
+  if (view === "map") {
+    return (
+      <section className="space-y-3">
+        {viewSwitch}
+        <TalentMap talents={data?.talents ?? []} areas={data?.techAreas ?? []} canEdit={!!data?.canEditAreas} onChanged={refresh} />
+      </section>
+    );
+  }
+
   return (
     <section className="space-y-3">
+      {viewSwitch}
       <div className="card-glass flex flex-wrap items-center gap-2 p-3">
         <div className="relative">
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />

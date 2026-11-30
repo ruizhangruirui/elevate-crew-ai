@@ -1545,6 +1545,8 @@ export type Database = {
           tags: string[]
           teamtailor_applied_jobs: string[]
           teamtailor_candidate_id: string | null
+          tech_area: string | null
+          tech_areas_secondary: string[]
           updated_at: string
         }
         Insert: {
@@ -1578,6 +1580,8 @@ export type Database = {
           tags?: string[]
           teamtailor_applied_jobs?: string[]
           teamtailor_candidate_id?: string | null
+          tech_area?: string | null
+          tech_areas_secondary?: string[]
           updated_at?: string
         }
         Update: {
@@ -1611,6 +1615,8 @@ export type Database = {
           tags?: string[]
           teamtailor_applied_jobs?: string[]
           teamtailor_candidate_id?: string | null
+          tech_area?: string | null
+          tech_areas_secondary?: string[]
           updated_at?: string
         }
         Relationships: []

@@ -6,3 +6,4 @@
 - Talent pool stores actual TeamTailor applied job titles as text[] from each candidate's application relationships, separate from AI matches; this keeps supplier history intact and avoids jsonb-array encoding in on-prem mode.
 - Talent AI analysis requires readable CV text (PDF/.docx, TeamTailor fetched with one retry) and drops extracted schools/employers not found in the CV; profile-only input caused invented facts.
 - Datalink offer approval is an env-configured adapter (DATALINK_* vars) storing request id/status on offer_requests; IT owns the API contract, so nothing is hard-coded.
+- Talent Map is a view over talent_pool (tech_area + text[] secondary) with a config_items area catalog the AI must choose from; a separate dataset would duplicate people and analyses.

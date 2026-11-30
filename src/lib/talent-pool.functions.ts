@@ -1,10 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { admin, requireUser, type AppUser } from "./auth.server";
+import { TECH_AREA_CATALOG_KEY, parseAreas, pickArea } from "./talent-map";
 import { talentSyncLookup, sanitizeMatches, clampScore, type TalentRow, type TalentRoleMatch, type TalentDirection, type TalentBreakdown } from "./talent-pool";
 
 const POOL_ROLES = ["owner", "hr", "recruiter"] as const;
-const COLS = "id,name,email,phone,location,linkedin_url,cv_url,cv_text,headline,notes,category,tags,source,teamtailor_candidate_id,teamtailor_applied_jobs,current_company,current_title,education,previous_roles,previous_companies,contracted,ai_score,ai_summary,ai_directions,ai_breakdown,ai_role_matches,ai_analyzed_at,archived,created_at";
+const COLS = "id,name,email,phone,location,linkedin_url,cv_url,cv_text,headline,notes,category,tags,source,teamtailor_candidate_id,teamtailor_applied_jobs,current_company,current_title,education,previous_roles,previous_companies,tech_area,tech_areas_secondary,contracted,ai_score,ai_summary,ai_directions,ai_breakdown,ai_role_matches,ai_analyzed_at,archived,created_at";
 
 type Db = Awaited<ReturnType<typeof admin>>;
 
@@ -41,6 +42,26 @@ function parseCatalog(raw: string | null | undefined): string[] {
   } catch { return []; }
 }
 
+async function loadAreas(db: Db): Promise<string[]> {
+  const { data } = await db.from("config_items").select("name").eq("category", TECH_AREA_CATALOG_KEY).limit(1);
+  return parseAreas((data?.[0] as { name?: string } | undefined)?.name);
+}
+
+/** Talent Map tech areas: a short fixed list the AI must choose from, so people stay comparable. */
+export const saveTechAreas = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ areas: z.array(z.string().trim().min(1).max(60)).min(3).max(15) }).parse(d))
+  .handler(async ({ data }) => {
+    const user = await requireUser(["owner", "hr"]);
+    const db = await admin();
+    const names = [...new Set(data.areas)];
+    const { data: existing } = await db.from("config_items").select("id").eq("category", TECH_AREA_CATALOG_KEY).limit(1);
+    const row = { category: TECH_AREA_CATALOG_KEY, name: JSON.stringify(names), updated_at: new Date().toISOString() };
+    const { error } = existing?.[0] ? await db.from("config_items").update(row as never).eq("id", (existing[0] as { id: string }).id) : await db.from("config_items").insert(row as never);
+    if (error) throw new Error(error.message);
+    await db.from("audit_log").insert({ actor: user.name, action: "talent_map_areas", entity: "config_items", detail: names.join(", ") } as never);
+    return { areas: names };
+  });
+
 export const listTalentPool = createServerFn({ method: "POST" }).handler(async () => {
   const user = await requireUser([...POOL_ROLES]);
   const db = await admin();
@@ -52,7 +73,9 @@ export const listTalentPool = createServerFn({ method: "POST" }).handler(async (
     talents: (data ?? []).map((r) => toRow(r as Record<string, unknown>)),
     openRoles: roles.map((r) => ({ id: r.id, title: r.title })),
     canDelete: user.role === "owner" || user.role === "hr_director",
+    canEditAreas: user.role !== "recruiter",
     categoryCatalog: parseCatalog((catRow?.[0] as { name?: string } | undefined)?.name),
+    techAreas: await loadAreas(db),
   };
 });
 
@@ -68,7 +91,9 @@ export const listTalentPoolManager = createServerFn({ method: "POST" }).handler(
     talents: (data ?? []).map((r) => toRow(r as Record<string, unknown>)),
     openRoles: roles.map((r) => ({ id: r.id, title: r.title })),
     canDelete: false,
+    canEditAreas: false,
     categoryCatalog: parseCatalog((catRow?.[0] as { name?: string } | undefined)?.name),
+    techAreas: await loadAreas(db),
   };
 });
 
@@ -221,9 +246,11 @@ const strArr = { type: "array", items: { type: "string" } };
 const SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["score", "summary", "breakdown", "directions", "role_matches", "current_company", "current_title", "education", "previous_roles", "previous_companies"],
+  required: ["score", "summary", "breakdown", "directions", "role_matches", "current_company", "current_title", "education", "previous_roles", "previous_companies", "tech_area", "tech_areas_secondary"],
   properties: {
     current_company: { type: "string" },
+    tech_area: { type: "string" },
+    tech_areas_secondary: strArr,
     current_title: { type: "string" },
     education: strArr,
     previous_roles: strArr,
@@ -283,9 +310,10 @@ export const analyzeTalent = createServerFn({ method: "POST" })
     }
     const profile = [t.notes, (t.tags as string[] | null)?.join(", ")].filter(Boolean).join("\n");
     const roles = await openRoles(db, user);
+    const areas = await loadAreas(db);
     const { generateStructured } = await import("./ai-gateway.server");
     const lang = data.lang === "zh" ? "使用中文输出，技术名词保留英文。" : "Write all output in concise professional English.";
-    const out = await generateStructured<{ score: number; summary: string; breakdown: TalentBreakdown; directions: TalentDirection[]; role_matches: TalentRoleMatch[]; current_company?: string; current_title?: string; education?: string[]; previous_roles?: string[]; previous_companies?: string[] }>({
+    const out = await generateStructured<{ score: number; summary: string; breakdown: TalentBreakdown; directions: TalentDirection[]; role_matches: TalentRoleMatch[]; current_company?: string; current_title?: string; education?: string[]; previous_roles?: string[]; previous_companies?: string[]; tech_area?: string; tech_areas_secondary?: string[] }>({
       provider: data.provider,
       schemaName: "talent_analysis",
       system:
@@ -295,6 +323,7 @@ export const analyzeTalent = createServerFn({ method: "POST" })
         "Read the whole CV, including multi-column layouts where sections may be interleaved; dates near a line belong to that entry. " +
         "Extract current_company (the employer of the current/most recent ongoing role; empty string if none or unclear) and previous_companies (earlier employers, most recent first, max 6, no duplicates) strictly from the CV. Also extract current_title (job title of the current/most recent role, original language, empty if unclear) and education (each degree as \"Degree · School\", e.g. \"PhD · ETH Zurich\", highest first, max 4), and previous_roles (earlier positions as \"Job title · Company\", most recent first, max 4). " +
         "Keep everything brief: summary at most 2 short sentences (under 40 words); each direction reason and each role match reason at most 12 words. " +
+        `Classify the candidate's main tech area (tech_area) and up to 2 secondary areas (tech_areas_secondary) using ONLY these exact names: ${JSON.stringify(areas)}. Base it on the CV's actual work; use an empty string / empty array if the CV gives no clear evidence. ` +
         "Suggest 1-4 research/work directions the candidate fits, each with a short evidence-based reason. " +
         "For role_matches use ONLY role_id values from the provided open positions list; include at most 5 with fit_score >= 40, otherwise return an empty array. " +
         "Do not consider age, gender, nationality, religion, marital status, photos or other protected characteristics. " + lang,
@@ -324,6 +353,8 @@ export const analyzeTalent = createServerFn({ method: "POST" })
       current_title: out.current_title?.trim().slice(0, 200) || null,
       education: verifyPaired([...new Set((out.education ?? []).map((c) => c.trim().slice(0, 200)).filter(Boolean))].slice(0, 4), cv),
       previous_roles: verifyPaired([...new Set((out.previous_roles ?? []).map((c) => c.trim().slice(0, 200)).filter(Boolean))].slice(0, 4), cv),
+      tech_area: pickArea(out.tech_area, areas),
+      tech_areas_secondary: [...new Set((out.tech_areas_secondary ?? []).map((a) => pickArea(a, areas)).filter((a): a is string => !!a))].filter((a) => a !== pickArea(out.tech_area, areas)).slice(0, 2),
       previous_companies: verifyNames([...new Set((out.previous_companies ?? []).map((c) => c.trim()).filter(Boolean))].slice(0, 6), cv),
     };
     const { error: e } = await db.from("talent_pool").update(result as never).eq("id", data.id);
