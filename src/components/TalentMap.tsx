@@ -38,7 +38,6 @@ export function TalentMap({ talents, areas, canEdit, canAnalyze = false, selecte
   }, [landscape]);
   const activeTech = tech === "__all" ? null : landscape.some((item) => item.area === tech) ? tech : landscape.find((item) => item.people.length > 0)?.area ?? landscape[0]?.area ?? null;
   const visible = landscape.filter((item) => (!activeTech || item.area === activeTech) && (!company || item.companies.some(([co]) => co === company)));
-  const techSample = new Set(landscape.flatMap((item) => item.people.map((t) => t.id))).size;
   const selectedArea = landscape.find((item) => item.area === pick?.area);
   const people = (selectedArea?.people ?? []).filter((t) => !pick?.company || normalizeCompany(t.current_company) === pick.company);
   const insightSample = mapInsightSample(talents, landscape.map((item) => item.area), activeTech, company);
@@ -46,7 +45,7 @@ export function TalentMap({ talents, areas, canEdit, canAnalyze = false, selecte
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-4">
-        <div><h2 className="flex items-center gap-2 text-lg font-semibold"><Cpu className="h-5 w-5 text-brand" />{l("技术人才版图", "Technical talent landscape")}</h2><p className="mt-1 text-xs text-muted-foreground">{l(`${companies.length} 家公司 · ${landscape.length} 个研究方向 · ${techSample} 位人才`, `${companies.length} companies · ${landscape.length} research areas · ${techSample} talents`)}</p></div>
+        <h2 className="flex items-center gap-2 text-lg font-semibold"><Cpu className="h-5 w-5 text-brand" />{l("技术人才版图", "Technical talent landscape")}</h2>
         {canEdit && <Button size="sm" variant="ghost" onClick={() => setEditAreas(true)}><Settings2 className="mr-1 h-4 w-4" />{l("编辑技术方向", "Edit tech areas")}</Button>}
       </div>
       <div className="grid gap-3 sm:grid-cols-2 sm:max-w-2xl">
@@ -88,7 +87,7 @@ export function TalentMap({ talents, areas, canEdit, canAnalyze = false, selecte
                   {top.map(([co, count], i) => <Button key={co} variant="ghost" onClick={() => setPick({ area: item.area, company: co })} aria-label={`${item.area} · ${co}: ${count}`} className={`absolute top-1/2 ${positions[i]} z-10 h-[55%] w-[24%] -translate-x-1/2 -translate-y-1/2 flex-col justify-center gap-1 rounded-full p-0 whitespace-normal hover:bg-background/60`}><span className="max-w-full break-words px-1 text-xs font-semibold leading-tight">{co}</span><span className={`text-sm font-semibold ${tones[i]}`}>{count}</span></Button>)}
                   {!top.length && <div className="absolute inset-0 flex items-center justify-center text-xs text-muted-foreground">{item.people.length ? l("公司待补充", "Company pending") : l("暂无样本", "No samples")}</div>}
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/40 pt-2"><span className="text-xs text-muted-foreground">{item.companies.length > 1 ? l(`${item.companies.length} 家公司涉及该方向`, `${item.companies.length} companies share this area`) : l(`${item.companies.length} 家公司`, `${item.companies.length} companies`)}</span><Button variant="ghost" size="sm" onClick={() => setPick({ area: item.area, company })}>{l("查看人才", "View talents")}</Button></div>
+                <div className="flex justify-end border-t border-border/40 pt-2"><Button variant="ghost" size="sm" onClick={() => setPick({ area: item.area, company })}>{l("查看人才", "View talents")}</Button></div>
                 {bubbles.length > 3 && <div className="mt-1 flex flex-wrap gap-1">{bubbles.slice(3).map(([co, count]) => <Button key={co} variant="ghost" size="sm" className="h-auto min-h-7 max-w-full whitespace-normal text-xs text-muted-foreground" onClick={() => setPick({ area: item.area, company: co })}>{co} · {count}</Button>)}</div>}
               </article>;
             })}
@@ -134,8 +133,7 @@ function AreasDialog({ areas, onClose, onSaved }: { areas: string[]; onClose: ()
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader><DialogTitle>{l("编辑方向大类", "Edit tech areas")}</DialogTitle></DialogHeader>
-        <p className="text-xs text-muted-foreground">{l("每行一个，3–15 个。AI 只能从这些里选。改名后旧结果需重新分析。", "One per line, 3–15. AI picks only from these. Rerun analysis after renaming.")}</p>
-        <Textarea rows={12} value={text} onChange={(e) => setText(e.target.value)} />
+        <Textarea aria-label={l("研究方向", "Research areas")} rows={12} value={text} onChange={(e) => setText(e.target.value)} />
         <DialogFooter className="gap-2">
           <Button variant="ghost" onClick={() => setText(DEFAULT_TECH_AREAS.join("\n"))}>{l("恢复默认", "Reset")}</Button>
           <Button disabled={busy || list.length < 3 || list.length > 15} onClick={submit}>{l("保存", "Save")}</Button>
