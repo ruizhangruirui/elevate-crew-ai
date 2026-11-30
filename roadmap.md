@@ -1,3 +1,4 @@
+- [x] Use compact research-area/company dropdown filters; default to one populated area and respect company filter when opening talents.
 - [x] Replace Talent Map table with research-area company overlap circles; retain top area filters, left company filters and progressive talent details.
 - [ ] Verify overlap map in a real signed-in app session (blocked: app-owned login unavailable).
 - [x] Simplify Talent Map into technical overview → company/talent list → individual analysis; keep comparison and moves collapsed.

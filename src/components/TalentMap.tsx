@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { ArrowLeft, Building2, ChevronDown, Cpu, Settings2, Users, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { saveTechAreas } from "@/lib/talent-pool.functions";
@@ -31,7 +32,8 @@ export function TalentMap({ talents, areas, canEdit, onChanged }: { talents: Tal
     }
     return [...groups].map(([co, ids]) => ({ co, count: ids.size })).sort((a, b) => b.count - a.count || a.co.localeCompare(b.co));
   }, [landscape]);
-  const visible = landscape.filter((item) => (!tech || item.area === tech) && (!company || item.companies.some(([co]) => co === company)));
+  const activeTech = tech === "__all" ? null : landscape.some((item) => item.area === tech) ? tech : landscape.find((item) => item.people.length > 0)?.area ?? landscape[0]?.area ?? null;
+  const visible = landscape.filter((item) => (!activeTech || item.area === activeTech) && (!company || item.companies.some(([co]) => co === company)));
   const techSample = new Set(landscape.flatMap((item) => item.people.map((t) => t.id))).size;
   const selectedArea = landscape.find((item) => item.area === pick?.area);
   const people = (selectedArea?.people ?? []).filter((t) => !pick?.company || normalizeCompany(t.current_company) === pick.company);
@@ -42,24 +44,29 @@ export function TalentMap({ talents, areas, canEdit, onChanged }: { talents: Tal
         <div><h2 className="flex items-center gap-2 text-lg font-semibold"><Cpu className="h-5 w-5 text-brand" />{l("技术人才版图", "Technical talent landscape")}</h2><p className="mt-1 text-xs text-muted-foreground">{l(`${companies.length} 家公司 · ${landscape.length} 个研究方向 · ${techSample} 位人才`, `${companies.length} companies · ${landscape.length} research areas · ${techSample} talents`)}</p></div>
         {canEdit && <Button size="sm" variant="ghost" onClick={() => setEditAreas(true)}><Settings2 className="mr-1 h-4 w-4" />{l("编辑技术方向", "Edit tech areas")}</Button>}
       </div>
-      <div className="flex flex-wrap gap-1.5" aria-label={l("研究方向", "Research areas")}>
-        <Button variant={tech === null ? "secondary" : "ghost"} size="sm" onClick={() => { setTech(null); setPick(null); }}>{l("全部方向", "All areas")}</Button>
-        {landscape.map((item) => <Button key={item.area} variant={tech === item.area ? "secondary" : "ghost"} size="sm" aria-pressed={tech === item.area} onClick={() => { setTech(tech === item.area ? null : item.area); setPick(null); }} className="h-auto min-h-8 max-w-full whitespace-normal break-words text-left">{item.area}</Button>)}
+      <div className="grid gap-3 sm:grid-cols-2 sm:max-w-2xl">
+        <div className="min-w-0 space-y-1.5">
+          <label htmlFor="map-area" className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"><Cpu className="h-3.5 w-3.5" />{l("研究方向", "Research area")}</label>
+          <Select value={tech === "__all" ? "__all" : activeTech ?? "__all"} onValueChange={(value) => { setTech(value); setPick(null); }}>
+            <SelectTrigger id="map-area" aria-label={l("研究方向", "Research area")} className="h-auto min-h-10 w-full whitespace-normal text-left [&>span]:min-w-0 [&>span]:break-words"><SelectValue /></SelectTrigger>
+            <SelectContent><SelectItem value="__all">{l("全部方向", "All areas")}</SelectItem>{landscape.map((item) => <SelectItem key={item.area} value={item.area}>{item.area}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+        <div className="min-w-0 space-y-1.5">
+          <label htmlFor="map-company" className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"><Building2 className="h-3.5 w-3.5" />{l("公司", "Company")}</label>
+          <Select value={company ?? "__all"} onValueChange={(value) => { setCompany(value === "__all" ? null : value); setPick(null); }}>
+            <SelectTrigger id="map-company" aria-label={l("公司", "Company")} className="h-auto min-h-10 w-full whitespace-normal text-left [&>span]:min-w-0 [&>span]:break-words"><SelectValue /></SelectTrigger>
+            <SelectContent><SelectItem value="__all">{l("全部公司", "All companies")}</SelectItem>{companies.map(({co, count}) => <SelectItem key={co} value={co}>{co} · {count}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
       </div>
-      <div className="grid items-start gap-5 lg:grid-cols-[180px_minmax(0,1fr)]">
-        <aside className="space-y-1 lg:sticky lg:top-4">
-          <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold text-muted-foreground"><Building2 className="h-4 w-4" />{l("公司", "Companies")}</h3>
-          <div className="flex flex-wrap gap-1 lg:block lg:space-y-1">
-            <Button variant={company === null ? "secondary" : "ghost"} size="sm" onClick={() => { setCompany(null); setPick(null); }} className="lg:w-full lg:justify-start">{l("全部公司", "All companies")}</Button>
-            {companies.map(({co, count}) => <Button key={co} variant={company === co ? "secondary" : "ghost"} size="sm" aria-pressed={company === co} onClick={() => { setCompany(company === co ? null : co); setPick(null); }} className="h-auto min-h-8 max-w-full justify-between gap-2 whitespace-normal text-left lg:w-full"><span className="min-w-0 break-words">{co}</span><span className="shrink-0 text-xs text-muted-foreground">{count}</span></Button>)}
-          </div>
-        </aside>
+      <div>
         <div className="min-w-0">
           {pick && selectedArea ? <section className="space-y-3">
             <div className="flex flex-wrap items-center gap-2"><Button variant="ghost" size="sm" onClick={() => setPick(null)}><ArrowLeft className="mr-1 h-4 w-4" />{l("返回版图", "Back to map")}</Button><h3 className="min-w-0 break-words text-sm font-semibold">{pick.area}{pick.company ? ` · ${pick.company}` : ""}</h3><span className="text-xs text-muted-foreground">{people.length} {l("位人才", "talents")}</span></div>
             <ul className="divide-y divide-border/60">{people.map((t) => <li key={t.id}><Button variant="ghost" onClick={() => setPerson(t)} className="h-auto min-h-16 w-full justify-between gap-3 whitespace-normal px-2 py-3 text-left"><span className="min-w-0"><span className="block break-words font-semibold">{t.name || l("待识别姓名", "Name pending")}</span><span className="mt-1 block break-words text-xs font-normal text-muted-foreground">{[normalizeCompany(t.current_company), t.current_title || t.headline].filter(Boolean).join(" · ")}</span></span><Users className="h-4 w-4 shrink-0 text-brand" /></Button></li>)}</ul>
             {!people.length && <p className="py-8 text-sm text-muted-foreground">{l("暂无人才样本", "No talent samples")}</p>}
-          </section> : <div className="grid gap-4 xl:grid-cols-2">
+          </section> : <div className={`grid gap-4 ${visible.length > 1 ? "xl:grid-cols-2" : "max-w-2xl"}`}>
             {visible.map((item) => {
               const bubbles = company ? [...item.companies].sort((a, b) => Number(b[0] === company) - Number(a[0] === company)) : item.companies;
               const top = bubbles.slice(0, 3);
@@ -75,7 +82,7 @@ export function TalentMap({ talents, areas, canEdit, onChanged }: { talents: Tal
                   {top.map(([co, count], i) => <Button key={co} variant="ghost" onClick={() => setPick({ area: item.area, company: co })} aria-label={`${item.area} · ${co}: ${count}`} className={`absolute top-1/2 ${positions[i]} z-10 h-[55%] w-[24%] -translate-x-1/2 -translate-y-1/2 flex-col justify-center gap-1 rounded-full p-0 whitespace-normal hover:bg-background/60`}><span className="max-w-full break-words px-1 text-xs font-semibold leading-tight">{co}</span><span className={`text-sm font-semibold ${tones[i]}`}>{count}</span></Button>)}
                   {!top.length && <div className="absolute inset-0 flex items-center justify-center text-xs text-muted-foreground">{item.people.length ? l("公司待补充", "Company pending") : l("暂无样本", "No samples")}</div>}
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/40 pt-2"><span className="text-xs text-muted-foreground">{item.companies.length > 1 ? l(`${item.companies.length} 家公司涉及该方向`, `${item.companies.length} companies share this area`) : l(`${item.companies.length} 家公司`, `${item.companies.length} companies`)}</span><Button variant="ghost" size="sm" onClick={() => setPick({ area: item.area, company: null })}>{l("查看人才", "View talents")}</Button></div>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/40 pt-2"><span className="text-xs text-muted-foreground">{item.companies.length > 1 ? l(`${item.companies.length} 家公司涉及该方向`, `${item.companies.length} companies share this area`) : l(`${item.companies.length} 家公司`, `${item.companies.length} companies`)}</span><Button variant="ghost" size="sm" onClick={() => setPick({ area: item.area, company })}>{l("查看人才", "View talents")}</Button></div>
                 {bubbles.length > 3 && <div className="mt-1 flex flex-wrap gap-1">{bubbles.slice(3).map(([co, count]) => <Button key={co} variant="ghost" size="sm" className="h-auto min-h-7 max-w-full whitespace-normal text-xs text-muted-foreground" onClick={() => setPick({ area: item.area, company: co })}>{co} · {count}</Button>)}</div>}
               </article>;
             })}
