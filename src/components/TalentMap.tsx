@@ -44,10 +44,6 @@ export function TalentMap({ talents, areas, canEdit, canAnalyze = false, selecte
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-4">
-        <h2 className="flex items-center gap-2 text-lg font-semibold"><Cpu className="h-5 w-5 text-brand" />{l("技术人才版图", "Technical talent landscape")}</h2>
-        {canEdit && <Button size="sm" variant="ghost" onClick={() => setEditAreas(true)}><Settings2 className="mr-1 h-4 w-4" />{l("编辑技术方向", "Edit tech areas")}</Button>}
-      </div>
       <div className="grid gap-3 sm:grid-cols-2 sm:max-w-2xl">
         <div className="min-w-0 space-y-1.5">
           <label htmlFor="map-area" className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"><Cpu className="h-3.5 w-3.5" />{l("研究方向", "Research area")}</label>
@@ -64,6 +60,7 @@ export function TalentMap({ talents, areas, canEdit, canAnalyze = false, selecte
           </Select>
         </div>
       </div>
+      {canEdit && <div className="flex max-w-2xl justify-end"><Button size="sm" variant="ghost" onClick={() => setEditAreas(true)}><Settings2 className="mr-1 h-4 w-4" />{l("编辑技术方向", "Edit tech areas")}</Button></div>}
       <div>
         <div className="min-w-0">
           {pick && selectedArea ? <section className="space-y-3">
