@@ -39,12 +39,27 @@ export function normalizeCompany(name: string | null | undefined): string | null
   const raw = name?.trim();
   if (!raw) return null;
   const k = raw.toLowerCase().replace(/[.,]/g, "").replace(/\s+(inc|llc|ltd|gmbh|ag|corp|corporation|co|sa|bv|plc)$/i, "").trim();
-  if (ALIASES[k]) return ALIASES[k]!;
+  const alias = ALIASES[k];
+  if (alias) return alias;
   const cleaned = raw.replace(/[.,]?\s+(Inc|LLC|Ltd|GmbH|AG|Corp|Co|SA|BV|PLC)\.?$/i, "").trim();
   return cleaned || raw;
 }
 
-export type MapTalent = { id: string; current_company: string | null; previous_companies?: string[]; tech_area?: string | null; archived: boolean };
+export type MapTalent = { id: string; current_company: string | null; previous_companies?: string[]; tech_area?: string | null; tech_areas_secondary?: string[]; archived: boolean };
+
+/** Technical coverage counts each person once per area, including secondary expertise. */
+export function buildTechLandscape<T extends MapTalent>(talents: T[], areas: string[]) {
+  const live = talents.filter((t) => !t.archived);
+  return areas.map((area) => {
+    const people = live.filter((t) => [t.tech_area, ...(t.tech_areas_secondary ?? [])].some((a) => pickArea(a, areas) === area));
+    const companies = new Map<string, number>();
+    for (const t of people) {
+      const company = normalizeCompany(t.current_company);
+      if (company) companies.set(company, (companies.get(company) ?? 0) + 1);
+    }
+    return { area, people, companies: [...companies].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])) };
+  });
+}
 
 export function buildMatrix<T extends MapTalent>(talents: T[], areas: string[]) {
   const live = talents.filter((t) => !t.archived);
@@ -52,7 +67,8 @@ export function buildMatrix<T extends MapTalent>(talents: T[], areas: string[]) 
   const cells = new Map<string, T[]>();
   const totals = new Map<string, number>();
   for (const t of placed) {
-    const co = normalizeCompany(t.current_company)!;
+    const co = normalizeCompany(t.current_company);
+    if (!co) continue;
     const area = pickArea(t.tech_area, areas) ?? "Other";
     const key = `${co}\u0000${area}`;
     cells.set(key, [...(cells.get(key) ?? []), t]);

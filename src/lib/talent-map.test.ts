@@ -1,8 +1,18 @@
 import { describe, it } from "node:test";
 import { strictEqual, deepStrictEqual } from "node:assert/strict";
-import { buildMatrix, companyMoves, normalizeCompany, parseAreas, pickArea, DEFAULT_TECH_AREAS } from "./talent-map";
+import { buildMatrix, buildTechLandscape, companyMoves, normalizeCompany, parseAreas, pickArea, DEFAULT_TECH_AREAS } from "./talent-map";
 
 describe("talent map", () => {
+  it("includes secondary technical expertise once and keeps talent with no company", () => {
+    const areas = ["AI Infrastructure & Systems", "Computer Vision & Multimodal"];
+    const landscape = buildTechLandscape([
+      { id: "1", current_company: "Google LLC", tech_area: areas[0] ?? "", tech_areas_secondary: [areas[1] ?? "", areas[1] ?? ""], archived: false },
+      { id: "2", current_company: null, tech_area: areas[1] ?? "", archived: false },
+      { id: "3", current_company: "Meta", tech_area: areas[1] ?? "", archived: true },
+    ], areas);
+    strictEqual(landscape[1]?.people.length, 2);
+    deepStrictEqual(landscape[1]?.companies, [["Google", 1]]);
+  });
   it("merges company spellings", () => {
     strictEqual(normalizeCompany("Google LLC"), "Google");
     strictEqual(normalizeCompany("NVIDIA Corporation"), "NVIDIA");

@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ConfirmAction } from "@/components/ConfirmAction";
-import { analyzeTalent, deleteTalent, renameTalentCategory, saveTalentCategoryCatalog, setTalentCategory, listTalentPool, listTalentPoolManager, saveTalent, syncTalentFromTeamTailor, uploadTalentCv } from "@/lib/talent-pool.functions";
+import { analyzeTalent, deleteTalent, renameTalentCategory, saveTalentCategoryCatalog, setTalentCategory, listTalentPool, listTalentPoolManager, saveTalent, syncTalentFromTeamTailor } from "@/lib/talent-pool.functions";
 import type { AiProvider } from "@/lib/ai.functions";
 import { AiProviderSelect } from "@/components/AiProviderSelect";
 import type { TalentRow } from "@/lib/talent-pool";
@@ -122,10 +122,10 @@ export function TalentPoolBoard({ readOnly = false }: { readOnly?: boolean }) {
   const viewSwitch = (
     <div className="inline-flex rounded-lg border border-border/60 bg-surface-raised/40 p-0.5 text-sm" role="tablist">
       {(["list", "map"] as const).map((v) => (
-        <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)}
-          className={`rounded-md px-3 py-1 font-medium ${view === v ? "bg-brand text-white" : "text-muted-foreground hover:text-foreground"}`}>
+        <Button key={v} variant="ghost" role="tab" aria-selected={view === v} onClick={() => setView(v)}
+          className={`h-8 rounded-md px-3 py-1 font-medium ${view === v ? "bg-primary text-primary-foreground hover:bg-primary/90" : "text-muted-foreground hover:text-foreground"}`}>
           {v === "list" ? l("列表", "List") : l("人才地图", "Talent Map")}
-        </button>
+        </Button>
       ))}
     </div>
   );
@@ -267,7 +267,7 @@ export function TalentPoolBoard({ readOnly = false }: { readOnly?: boolean }) {
               <button type="button" className="flex min-w-0 flex-1 items-center gap-3 p-3 text-left" onClick={() => setOpen(isOpen ? null : t.id)} aria-expanded={isOpen}>
                 <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${scoreTone(t.ai_score)}`}>{t.ai_score ?? "—"}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{t.name}</span>
+                  <span className="block truncate font-medium">{t.name || l("待识别姓名", "Name pending")}</span>
                   {(() => {
                     const edu = t.education ?? [];
                     const now = [t.current_title || t.headline, t.current_company].filter(Boolean).join(" · ");
@@ -488,7 +488,6 @@ function TalentDialog({ talent, onClose, onSaved }: { talent: TalentRow | null; 
   const { lang } = useI18n();
   const l = (zh: string, en: string) => (lang === "zh" ? zh : en);
   const save = useServerFn(saveTalent);
-  const upload = useServerFn(uploadTalentCv);
   const [f, setF] = useState({
     name: talent?.name ?? "", email: talent?.email ?? "", phone: talent?.phone ?? "", location: talent?.location ?? "",
     linkedin_url: talent?.linkedin_url ?? "", cv_url: talent?.cv_url ?? "", headline: talent?.headline ?? "",
@@ -497,21 +496,22 @@ function TalentDialog({ talent, onClose, onSaved }: { talent: TalentRow | null; 
   const [contracted, setContracted] = useState<boolean>(talent?.contracted ?? false);
   const [file, setFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
+  const [provider, setProvider] = useState<AiProvider | undefined>(undefined);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
 
   const submit = async () => {
-    if (!f.name.trim()) { toast.error(l("请填写姓名", "Name is required")); return; }
-    if (file && file.size > 10 * 1024 * 1024) { toast.error(l("PDF 不能超过 10 MB", "PDF must be 10 MB or smaller")); return; }
+    if (file && file.size > 10 * 1024 * 1024) { toast.error(l("简历不能超过 10 MB", "CV must be 10 MB or smaller")); return; }
     setSaving(true);
     try {
       const { cv_text, tags, ...rest } = f;
-      const { id } = await save({ data: { ...(talent ? { id: talent.id } : {}), ...rest, contracted, tags: tags.split(",").map((s) => s.trim()).filter(Boolean), ...(cv_text.trim() ? { cv_text } : {}) } });
+      let base64: string | undefined;
       if (file) {
         const buf = new Uint8Array(await file.arrayBuffer());
         let bin = "";
         for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
-        await upload({ data: { id, base64: btoa(bin) } });
+        base64 = btoa(bin);
       }
+      await save({ data: { ...(talent ? { id: talent.id } : {}), ...rest, contracted, tags: tags.split(",").map((s) => s.trim()).filter(Boolean), ...(cv_text.trim() ? { cv_text } : {}), ...(base64 ? { cv_base64: base64 } : {}), ...(provider ? { provider } : {}) } });
       toast.success(talent ? l("已保存", "Saved") : l("已添加到人才库", "Added to talent pool"));
       onSaved();
       onClose();
@@ -523,7 +523,7 @@ function TalentDialog({ talent, onClose, onSaved }: { talent: TalentRow | null; 
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader><DialogTitle>{talent ? l("编辑人才", "Edit talent") : l("添加人才", "Add talent")}</DialogTitle></DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="sm:col-span-2"><Label>{l("姓名", "Name")} *</Label><Input value={f.name} onChange={set("name")} /></div>
+          <div className="sm:col-span-2"><Label>{l("姓名（可选）", "Name (optional)")}</Label><Input value={f.name} onChange={set("name")} placeholder={l("留空时从简历提取", "Extract from CV when blank")} /></div>
           <div className="sm:col-span-2"><Label>{l("一句话简介", "Headline")}</Label><Input value={f.headline} onChange={set("headline")} placeholder={l("例如：PhD 计算机视觉，5 年工业经验", "e.g. PhD in computer vision, 5 years in industry")} /></div>
           <div><Label>{l("当前公司", "Current company")}</Label><Input value={f.current_company} onChange={set("current_company")} /></div>
           <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-[var(--color-brand)]" checked={contracted} onChange={(e) => setContracted(e.target.checked)} />{l("已联系", "Contacted")}</label>
@@ -534,7 +534,7 @@ function TalentDialog({ talent, onClose, onSaved }: { talent: TalentRow | null; 
           <div className="sm:col-span-2"><Label>{l("标签（逗号分隔）", "Tags (comma separated)")}</Label><Input value={f.tags} onChange={set("tags")} /></div>
           <div className="sm:col-span-2"><Label>{l("备注", "Notes")}</Label><Textarea rows={3} value={f.notes} onChange={set("notes")} /></div>
           <div className="sm:col-span-2">
-            <Label className="flex items-center gap-1"><FileUp className="h-4 w-4" />{l("上传 PDF 简历（用于 AI 分析）", "Upload PDF CV (for AI analysis)")}</Label>
+            <Label className="flex items-center gap-1"><FileUp className="h-4 w-4" />{l("上传简历（PDF / Word）", "Upload CV (PDF / Word)")}</Label>
             <Input type="file" accept="application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
           </div>
           <div className="sm:col-span-2">
@@ -543,6 +543,7 @@ function TalentDialog({ talent, onClose, onSaved }: { talent: TalentRow | null; 
           </div>
         </div>
         <DialogFooter>
+          {!f.name.trim() && (file || f.cv_text.trim()) && <AiProviderSelect value={provider} onChange={setProvider} />}
           <Button variant="outline" onClick={onClose}>{l("取消", "Cancel")}</Button>
           <Button disabled={saving} onClick={submit}>{saving ? l("保存中…", "Saving…") : l("保存", "Save")}</Button>
         </DialogFooter>
