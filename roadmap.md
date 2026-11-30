@@ -1,3 +1,5 @@
+- [x] Replace Talent Map table with research-area company overlap circles; retain top area filters, left company filters and progressive talent details.
+- [ ] Verify overlap map in a real signed-in app session (blocked: app-owned login unavailable).
 - [x] Simplify Talent Map into technical overview → company/talent list → individual analysis; keep comparison and moves collapsed.
 - [ ] Verify simplified map in a real signed-in app session (blocked: app-owned login unavailable).
 - [x] Add technical-area landscape including secondary expertise and optional-name CV intake; 14 targeted tests passed.

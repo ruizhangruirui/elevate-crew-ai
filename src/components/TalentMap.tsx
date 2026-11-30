@@ -1,111 +1,93 @@
 import { useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { ArrowLeft, ArrowRight, Building2, ChevronDown, ChevronRight, Cpu, Settings2, Users } from "lucide-react";
+import { ArrowLeft, Building2, ChevronDown, Cpu, Settings2, Users, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { saveTechAreas } from "@/lib/talent-pool.functions";
-import { buildMatrix, buildTechLandscape, companyMoves, DEFAULT_TECH_AREAS, normalizeCompany } from "@/lib/talent-map";
+import { buildTechLandscape, companyMoves, DEFAULT_TECH_AREAS, normalizeCompany } from "@/lib/talent-map";
 import type { TalentRow } from "@/lib/talent-pool";
-
-const MAX_COMPANIES = 20;
 
 export function TalentMap({ talents, areas, canEdit, onChanged }: { talents: TalentRow[]; areas: string[]; canEdit: boolean; onChanged: () => void }) {
   const { lang } = useI18n();
   const l = (zh: string, en: string) => (lang === "zh" ? zh : en);
-  const m = useMemo(() => buildMatrix(talents, areas), [talents, areas]);
-  const moves = useMemo(() => companyMoves(talents), [talents]);
-  const catalog = areas.length ? areas : [...DEFAULT_TECH_AREAS];
   const landscape = useMemo(() => buildTechLandscape(talents, areas.length ? areas : [...DEFAULT_TECH_AREAS]), [talents, areas]);
+  const moves = useMemo(() => companyMoves(talents), [talents]);
   const [tech, setTech] = useState<string | null>(null);
   const [company, setCompany] = useState<string | null>(null);
-  const [matrixPick, setMatrixPick] = useState<{ co: string; area: string } | null>(null);
+  const [pick, setPick] = useState<{ area: string; company: string | null } | null>(null);
   const [person, setPerson] = useState<TalentRow | null>(null);
   const [editAreas, setEditAreas] = useState(false);
-  const [comparison, setComparison] = useState(false);
-  const selectedTech = matrixPick ? { area: matrixPick.area, people: m.cell(matrixPick.co, matrixPick.area), companies: [[matrixPick.co, m.cell(matrixPick.co, matrixPick.area).length] as [string, number]] } : landscape.find((item) => item.area === tech);
-  const people = (selectedTech?.people ?? []).filter((t) => !company || (normalizeCompany(t.current_company) || l("公司待补充", "Company pending")) === company);
+  const [showMoves, setShowMoves] = useState(false);
+  const companies = useMemo(() => {
+    const groups = new Map<string, Set<string>>();
+    for (const item of landscape) for (const t of item.people) {
+      const co = normalizeCompany(t.current_company);
+      if (!co) continue;
+      const ids = groups.get(co) ?? new Set<string>();
+      ids.add(t.id); groups.set(co, ids);
+    }
+    return [...groups].map(([co, ids]) => ({ co, count: ids.size })).sort((a, b) => b.count - a.count || a.co.localeCompare(b.co));
+  }, [landscape]);
+  const visible = landscape.filter((item) => (!tech || item.area === tech) && (!company || item.companies.some(([co]) => co === company)));
   const techSample = new Set(landscape.flatMap((item) => item.people.map((t) => t.id))).size;
-  const max = Math.max(1, ...m.companies.flatMap((c) => m.cols.map((a) => m.cell(c, a).length)));
-  const pendingCompany = selectedTech?.people.filter((t) => !normalizeCompany(t.current_company)).length ?? 0;
-  const selectTech = (area: string) => { setTech(area); setCompany(null); setMatrixPick(null); setComparison(false); };
+  const selectedArea = landscape.find((item) => item.area === pick?.area);
+  const people = (selectedArea?.people ?? []).filter((t) => !pick?.company || normalizeCompany(t.current_company) === pick.company);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-4">
-        <div>
-          <h2 className="flex items-center gap-2 text-lg font-semibold"><Cpu className="h-5 w-5 text-brand" />{l("技术人才版图", "Technical talent landscape")}</h2>
-          <p className="mt-1 text-xs text-muted-foreground">{l(`${catalog.length} 个技术方向 · ${techSample} 位已归类人才`, `${catalog.length} technical areas · ${techSample} classified talents`)}</p>
-        </div>
+        <div><h2 className="flex items-center gap-2 text-lg font-semibold"><Cpu className="h-5 w-5 text-brand" />{l("技术人才版图", "Technical talent landscape")}</h2><p className="mt-1 text-xs text-muted-foreground">{l(`${companies.length} 家公司 · ${landscape.length} 个研究方向 · ${techSample} 位人才`, `${companies.length} companies · ${landscape.length} research areas · ${techSample} talents`)}</p></div>
         {canEdit && <Button size="sm" variant="ghost" onClick={() => setEditAreas(true)}><Settings2 className="mr-1 h-4 w-4" />{l("编辑技术方向", "Edit tech areas")}</Button>}
       </div>
-
-      {!selectedTech ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {landscape.map((item) => (
-            <Button key={item.area} variant="ghost" onClick={() => selectTech(item.area)} className="card-glass h-auto min-h-32 w-full flex-col items-stretch justify-between gap-4 whitespace-normal p-5 text-left">
-              <span className="flex items-start justify-between gap-3"><span className="min-w-0 break-words text-base font-semibold leading-snug">{item.area}</span><ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" /></span>
-              <span className="flex items-end gap-2"><span className="text-2xl font-semibold text-brand">{item.people.length}</span><span className="pb-0.5 text-xs font-normal text-muted-foreground">{l("位人才", "talents")}</span></span>
-            </Button>
-          ))}
-        </div>
-      ) : (
-        <section className="space-y-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <Button variant="ghost" size="sm" onClick={() => { setTech(null); setCompany(null); setMatrixPick(null); }}><ArrowLeft className="mr-1 h-4 w-4" />{l("全部技术方向", "All technical areas")}</Button>
-            <span className="text-muted-foreground">/</span>
-            <h3 className="min-w-0 break-words text-base font-semibold">{selectedTech.area}</h3>
-            <span className="text-sm text-muted-foreground">{selectedTech.people.length} {l("位人才", "talents")}</span>
-          </div>
-          <div className="grid items-start gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
-            <aside className="space-y-1">
-              <h4 className="mb-2 flex items-center gap-2 text-xs font-semibold text-muted-foreground"><Building2 className="h-4 w-4" />{l("当前公司", "Current company")}</h4>
-              <Button variant={company === null ? "secondary" : "ghost"} className="h-auto min-h-9 w-full justify-between gap-2 whitespace-normal text-left" onClick={() => setCompany(null)}><span>{l("全部公司", "All companies")}</span><span>{selectedTech.people.length}</span></Button>
-              {[...selectedTech.companies, ...(pendingCompany ? [[l("公司待补充", "Company pending"), pendingCompany] as [string, number]] : [])].map(([co, count]) => (
-                <Button key={co} variant={company === co ? "secondary" : "ghost"} className="h-auto min-h-9 w-full justify-between gap-2 whitespace-normal text-left" onClick={() => setCompany(co)}><span className="min-w-0 break-words">{co}</span><span className="shrink-0 text-muted-foreground">{count}</span></Button>
-              ))}
-            </aside>
-            <div className="min-w-0">
-              <h4 className="mb-2 flex items-center gap-2 text-sm font-semibold"><Users className="h-4 w-4 text-brand" />{company || l("方向人才", "Talents in this area")}<span className="font-normal text-muted-foreground">· {people.length}</span></h4>
-              <ul className="divide-y divide-border/60">
-                {people.map((t) => (
-                  <li key={t.id}>
-                    <Button variant="ghost" className="h-auto min-h-16 w-full justify-between gap-3 whitespace-normal px-2 py-3 text-left" onClick={() => setPerson(t)}>
-                      <span className="min-w-0"><span className="block break-words font-semibold">{t.name || l("待识别姓名", "Name pending")}</span><span className="mt-1 block break-words text-xs font-normal text-muted-foreground">{[normalizeCompany(t.current_company), t.current_title || t.headline].filter(Boolean).join(" · ") || l("职业信息待补充", "Career information pending")}</span></span>
-                      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-              {!people.length && <p className="py-8 text-sm text-muted-foreground">{l("该方向暂无人才样本", "No talent samples in this area")}</p>}
-            </div>
-          </div>
-        </section>
-      )}
-
-      <div className="border-t border-border/60 pt-3">
-        <Button variant="ghost" size="sm" aria-expanded={comparison} onClick={() => setComparison(!comparison)}><ChevronDown className={`mr-2 h-4 w-4 transition-transform ${comparison ? "rotate-180" : ""}`} />{l("公司对比与人才流动", "Company comparison & talent moves")}</Button>
-        {comparison && <div className="mt-4 space-y-5">
-          <div>
-            <h3 className="mb-3 text-sm font-semibold">{l("公司 × 主技术方向", "Company × primary tech area")}</h3>
-            {!m.companies.length ? <p className="text-sm text-muted-foreground">{l("暂无已归类的公司样本", "No classified company samples yet")}</p> : <div className="overflow-x-auto">
-              <table className="w-full border-separate border-spacing-1 text-xs">
-                <thead><tr><th className="sticky left-0 bg-background p-2 text-left">{l("公司", "Company")}</th>{m.cols.map((a) => <th key={a} className="min-w-24 p-2 font-medium">{a === "Other" ? l("其他", "Other") : a}</th>)}</tr></thead>
-                <tbody>{m.companies.slice(0, MAX_COMPANIES).map((co) => <tr key={co}><td className="sticky left-0 max-w-40 truncate bg-background p-2 font-semibold" title={co}>{co}</td>{m.cols.map((a) => {
-                  const n = m.cell(co, a).length;
-                  return <td key={a}><Button variant="ghost" disabled={!n} onClick={() => { setMatrixPick({ co, area: a }); setCompany(co); setComparison(false); }} className={`h-9 w-full rounded-md p-0 font-semibold ${!n ? "bg-muted/40 text-muted-foreground" : n / max > 0.66 ? "bg-primary text-primary-foreground hover:bg-primary/90" : "bg-brand/15 text-brand hover:bg-brand/25"}`} aria-label={`${co} · ${a}: ${n}`}>{n || "—"}</Button></td>;
-                })}</tr>)}</tbody>
-              </table>
-              {m.companies.length > MAX_COMPANIES && <p className="mt-2 text-xs text-muted-foreground">{l(`显示前 ${MAX_COMPANIES} 家公司，共 ${m.companies.length} 家`, `Top ${MAX_COMPANIES} of ${m.companies.length} companies`)}</p>}
-            </div>}
-          </div>
-          {!!moves.length && <div><h3 className="mb-2 text-sm font-semibold">{l("人才流动（上一家 → 现在）", "Talent moves (previous → current)")}</h3><ul className="grid gap-2 text-sm sm:grid-cols-2">{moves.map((mv) => <li key={mv.route} className="flex min-w-0 items-center gap-2"><span className="min-w-0 break-words">{mv.route}</span><ArrowRight className="h-3.5 w-3.5 shrink-0 text-brand" /><span className="ml-auto text-xs text-muted-foreground">{mv.count}</span></li>)}</ul></div>}
-        </div>}
+      <div className="flex flex-wrap gap-1.5" aria-label={l("研究方向", "Research areas")}>
+        <Button variant={tech === null ? "secondary" : "ghost"} size="sm" onClick={() => { setTech(null); setPick(null); }}>{l("全部方向", "All areas")}</Button>
+        {landscape.map((item) => <Button key={item.area} variant={tech === item.area ? "secondary" : "ghost"} size="sm" aria-pressed={tech === item.area} onClick={() => { setTech(tech === item.area ? null : item.area); setPick(null); }} className="h-auto min-h-8 max-w-full whitespace-normal break-words text-left">{item.area}</Button>)}
       </div>
-      <p className="text-xs text-muted-foreground">{l("仅基于已有简历样本，不代表公司实际投入。", "Based on available CV samples only; not actual company investment.")}</p>
-
+      <div className="grid items-start gap-5 lg:grid-cols-[180px_minmax(0,1fr)]">
+        <aside className="space-y-1 lg:sticky lg:top-4">
+          <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold text-muted-foreground"><Building2 className="h-4 w-4" />{l("公司", "Companies")}</h3>
+          <div className="flex flex-wrap gap-1 lg:block lg:space-y-1">
+            <Button variant={company === null ? "secondary" : "ghost"} size="sm" onClick={() => { setCompany(null); setPick(null); }} className="lg:w-full lg:justify-start">{l("全部公司", "All companies")}</Button>
+            {companies.map(({co, count}) => <Button key={co} variant={company === co ? "secondary" : "ghost"} size="sm" aria-pressed={company === co} onClick={() => { setCompany(company === co ? null : co); setPick(null); }} className="h-auto min-h-8 max-w-full justify-between gap-2 whitespace-normal text-left lg:w-full"><span className="min-w-0 break-words">{co}</span><span className="shrink-0 text-xs text-muted-foreground">{count}</span></Button>)}
+          </div>
+        </aside>
+        <div className="min-w-0">
+          {pick && selectedArea ? <section className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2"><Button variant="ghost" size="sm" onClick={() => setPick(null)}><ArrowLeft className="mr-1 h-4 w-4" />{l("返回版图", "Back to map")}</Button><h3 className="min-w-0 break-words text-sm font-semibold">{pick.area}{pick.company ? ` · ${pick.company}` : ""}</h3><span className="text-xs text-muted-foreground">{people.length} {l("位人才", "talents")}</span></div>
+            <ul className="divide-y divide-border/60">{people.map((t) => <li key={t.id}><Button variant="ghost" onClick={() => setPerson(t)} className="h-auto min-h-16 w-full justify-between gap-3 whitespace-normal px-2 py-3 text-left"><span className="min-w-0"><span className="block break-words font-semibold">{t.name || l("待识别姓名", "Name pending")}</span><span className="mt-1 block break-words text-xs font-normal text-muted-foreground">{[normalizeCompany(t.current_company), t.current_title || t.headline].filter(Boolean).join(" · ")}</span></span><Users className="h-4 w-4 shrink-0 text-brand" /></Button></li>)}</ul>
+            {!people.length && <p className="py-8 text-sm text-muted-foreground">{l("暂无人才样本", "No talent samples")}</p>}
+          </section> : <div className="grid gap-4 xl:grid-cols-2">
+            {visible.map((item) => {
+              const bubbles = company ? [...item.companies].sort((a, b) => Number(b[0] === company) - Number(a[0] === company)) : item.companies;
+              const top = bubbles.slice(0, 3);
+              const centers = top.length === 1 ? [160] : top.length === 2 ? [115, 205] : [80, 160, 240];
+              const positions = top.length === 1 ? ["left-1/2"] : top.length === 2 ? ["left-[35.9375%]", "left-[64.0625%]"] : ["left-1/4", "left-1/2", "left-3/4"];
+              const tones = ["text-brand", "text-ok", "text-warn"];
+              return <article key={item.area} className="card-glass min-w-0 p-4">
+                <div className="flex items-start justify-between gap-3"><h3 className="min-w-0 break-words text-sm font-semibold">{item.area}</h3><span className="shrink-0 text-xs text-muted-foreground">{item.people.length} {l("人", "talents")}</span></div>
+                <div className="relative mx-auto mt-2 aspect-[2/1] w-full max-w-80">
+                  <svg viewBox="0 0 320 160" className="absolute inset-0 h-full w-full" aria-hidden="true">
+                    {top.map(([co], i) => <g key={co} className={tones[i]}><circle cx={centers[i]} cy="80" r="60" fill="currentColor" fillOpacity="0.12" /><circle cx={centers[i]} cy="80" r="60" fill="none" stroke="currentColor" strokeOpacity={company === co ? "0.9" : "0.4"} strokeWidth={company === co ? "2" : "1"} /></g>)}
+                  </svg>
+                  {top.map(([co, count], i) => <Button key={co} variant="ghost" onClick={() => setPick({ area: item.area, company: co })} aria-label={`${item.area} · ${co}: ${count}`} className={`absolute top-1/2 ${positions[i]} z-10 h-[55%] w-[24%] -translate-x-1/2 -translate-y-1/2 flex-col justify-center gap-1 rounded-full p-0 whitespace-normal hover:bg-background/60`}><span className="max-w-full break-words px-1 text-xs font-semibold leading-tight">{co}</span><span className={`text-sm font-semibold ${tones[i]}`}>{count}</span></Button>)}
+                  {!top.length && <div className="absolute inset-0 flex items-center justify-center text-xs text-muted-foreground">{item.people.length ? l("公司待补充", "Company pending") : l("暂无样本", "No samples")}</div>}
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/40 pt-2"><span className="text-xs text-muted-foreground">{item.companies.length > 1 ? l(`${item.companies.length} 家公司涉及该方向`, `${item.companies.length} companies share this area`) : l(`${item.companies.length} 家公司`, `${item.companies.length} companies`)}</span><Button variant="ghost" size="sm" onClick={() => setPick({ area: item.area, company: null })}>{l("查看人才", "View talents")}</Button></div>
+                {bubbles.length > 3 && <div className="mt-1 flex flex-wrap gap-1">{bubbles.slice(3).map(([co, count]) => <Button key={co} variant="ghost" size="sm" className="h-auto min-h-7 max-w-full whitespace-normal text-xs text-muted-foreground" onClick={() => setPick({ area: item.area, company: co })}>{co} · {count}</Button>)}</div>}
+              </article>;
+            })}
+            {!visible.length && <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground">{l("当前筛选没有研究方向样本", "No research samples for this selection")}<Button variant="ghost" size="icon" aria-label={l("清除筛选", "Clear filters")} onClick={() => { setCompany(null); setTech(null); }}><X className="h-4 w-4" /></Button></div>}
+          </div>}
+        </div>
+      </div>
+      <div className="border-t border-border/60 pt-3">
+        <Button variant="ghost" size="sm" aria-expanded={showMoves} onClick={() => setShowMoves(!showMoves)}><ChevronDown className={`mr-2 h-4 w-4 transition-transform ${showMoves ? "rotate-180" : ""}`} />{l("人才流动", "Talent moves")}</Button>
+        {showMoves && <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-2">{moves.length ? moves.map((mv) => <li key={mv.route} className="flex min-w-0 items-center gap-3"><span className="min-w-0 break-words">{mv.route}</span><span className="ml-auto text-xs text-muted-foreground">{mv.count}</span></li>) : <li className="text-xs text-muted-foreground">{l("暂无流动样本", "No movement samples")}</li>}</ul>}
+      </div>
+      <p className="text-xs text-muted-foreground">{l("交集仅表示简历样本涉及相同研究方向，不代表公司合作或实际投入。", "Overlaps indicate shared research areas in CV samples, not company collaboration or actual investment.")}</p>
       {person && <Dialog open onOpenChange={(o) => !o && setPerson(null)}><DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-xl">
         <DialogHeader><DialogTitle>{person.name || l("待识别姓名", "Name pending")}</DialogTitle></DialogHeader>
         <p className="break-words text-sm text-muted-foreground">{[normalizeCompany(person.current_company), person.current_title || person.headline].filter(Boolean).join(" · ")}</p>
