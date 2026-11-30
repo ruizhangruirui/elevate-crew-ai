@@ -133,7 +133,7 @@ export function TalentPoolBoard({ readOnly = false }: { readOnly?: boolean }) {
     return (
       <section className="space-y-3">
         {viewSwitch}
-        <TalentMap talents={data?.talents ?? []} areas={data?.techAreas ?? []} canEdit={!!data?.canEditAreas} onChanged={refresh} />
+        <TalentMap talents={data?.talents ?? []} areas={data?.techAreas ?? []} canEdit={!!data?.canEditAreas} canAnalyze={!readOnly} onChanged={refresh} />
       </section>
     );
   }

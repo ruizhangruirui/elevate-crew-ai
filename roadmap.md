@@ -1,3 +1,5 @@
+- [x] Add on-demand Talent Map AI insights from server-loaded filtered aggregate counts; reuse AI provider and preserve manager read-only access.
+- [ ] Verify map insights with real app-owned login and company AI (blocked: app-owned session unavailable).
 - [x] Use compact research-area/company dropdown filters; default to one populated area and respect company filter when opening talents.
 - [x] Replace Talent Map table with research-area company overlap circles; retain top area filters, left company filters and progressive talent details.
 - [ ] Verify overlap map in a real signed-in app session (blocked: app-owned login unavailable).

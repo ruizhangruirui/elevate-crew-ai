@@ -10,8 +10,10 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { saveTechAreas } from "@/lib/talent-pool.functions";
 import { buildTechLandscape, companyMoves, DEFAULT_TECH_AREAS, normalizeCompany } from "@/lib/talent-map";
 import type { TalentRow } from "@/lib/talent-pool";
+import { TalentMapInsights } from "@/components/TalentMapInsights";
+import { mapInsightSample } from "@/lib/talent-map-insights";
 
-export function TalentMap({ talents, areas, canEdit, onChanged }: { talents: TalentRow[]; areas: string[]; canEdit: boolean; onChanged: () => void }) {
+export function TalentMap({ talents, areas, canEdit, canAnalyze = false, onChanged }: { talents: TalentRow[]; areas: string[]; canEdit: boolean; canAnalyze?: boolean; onChanged: () => void }) {
   const { lang } = useI18n();
   const l = (zh: string, en: string) => (lang === "zh" ? zh : en);
   const landscape = useMemo(() => buildTechLandscape(talents, areas.length ? areas : [...DEFAULT_TECH_AREAS]), [talents, areas]);
@@ -37,6 +39,7 @@ export function TalentMap({ talents, areas, canEdit, onChanged }: { talents: Tal
   const techSample = new Set(landscape.flatMap((item) => item.people.map((t) => t.id))).size;
   const selectedArea = landscape.find((item) => item.area === pick?.area);
   const people = (selectedArea?.people ?? []).filter((t) => !pick?.company || normalizeCompany(t.current_company) === pick.company);
+  const insightSample = mapInsightSample(talents, landscape.map((item) => item.area), activeTech, company);
 
   return (
     <div className="space-y-4">
@@ -90,6 +93,7 @@ export function TalentMap({ talents, areas, canEdit, onChanged }: { talents: Tal
           </div>}
         </div>
       </div>
+      {canAnalyze && <TalentMapInsights key={JSON.stringify([lang, activeTech, company, insightSample])} area={activeTech} company={company} hasSample={insightSample.companies.length > 0} />}
       <div className="border-t border-border/60 pt-3">
         <Button variant="ghost" size="sm" aria-expanded={showMoves} onClick={() => setShowMoves(!showMoves)}><ChevronDown className={`mr-2 h-4 w-4 transition-transform ${showMoves ? "rotate-180" : ""}`} />{l("人才流动", "Talent moves")}</Button>
         {showMoves && <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-2">{moves.length ? moves.map((mv) => <li key={mv.route} className="flex min-w-0 items-center gap-3"><span className="min-w-0 break-words">{mv.route}</span><span className="ml-auto text-xs text-muted-foreground">{mv.count}</span></li>) : <li className="text-xs text-muted-foreground">{l("暂无流动样本", "No movement samples")}</li>}</ul>}
