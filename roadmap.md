@@ -78,3 +78,4 @@
 - [x] Show green To onboard on Recruiting roles with awaiting candidates and refresh due onboarding every minute; show Filled once actual headcount is covered.
 - [ ] Verify signed-in To onboard → People → Filled on the company server (blocked: app-owned login and company server unavailable).
 - [x] Talent pool collapsed card: companies, LinkedIn, contacted, location; hide phone/email
+- [x] Talent Map Word download filtered by companies and research areas.

@@ -9,3 +9,4 @@
 - Talent Map reuses talent_pool with a CV-evidenced AI taxonomy reviewed into config_items; preserve existing classified areas until explicit reanalysis so catalog edits never hide people. New gateway taxonomy calls use the streaming SDK, while on-prem calls reuse the configured company provider.
 - Map insights reuse the shared AI provider and server-loaded aggregate counts only; company/area references are checked and filter changes discard stale UI results to avoid misleading sample claims.
 - Talent exports use authorized loaded rows and explicit string cells; prepare the browser workbook before a separate download click to preserve Safari user activation and prevent formula injection.
+- Talent Map report downloads as Word (docx, browser-generated from loaded authorized rows) grouped area → company → people; prepared before a separate download click.

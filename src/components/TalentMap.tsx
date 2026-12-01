@@ -17,6 +17,7 @@ import { TalentMapInsights } from "@/components/TalentMapInsights";
 import { mapInsightSample } from "@/lib/talent-map-insights";
 import { Checkbox } from "@/components/ui/checkbox";
 import { TalentExport } from "@/components/TalentExport";
+import { TalentMapReport } from "@/components/TalentMapReport";
 
 export function TalentMap({ talents, areas, canEdit, canAnalyze = false, selected = new Set<string>(), onToggle, onSelectMany, onClearSelection, onChanged }: { talents: TalentRow[]; areas: string[]; canEdit: boolean; canAnalyze?: boolean; selected?: Set<string>; onToggle?: (id: string) => void; onSelectMany?: (ids: string[]) => void; onClearSelection?: () => void; onChanged: () => void }) {
   const { lang } = useI18n();
@@ -64,7 +65,7 @@ export function TalentMap({ talents, areas, canEdit, canAnalyze = false, selecte
           </Select>
         </div>
       </div>
-      {canEdit && <div className="flex max-w-2xl justify-end"><Button size="sm" variant="ghost" onClick={() => setEditAreas(true)}><Sparkles className="mr-1 h-4 w-4" />{l("AI 研究方向", "AI research areas")}</Button></div>}
+      <div className="flex max-w-2xl flex-wrap justify-end gap-2"><TalentMapReport landscape={landscape} companies={companies.map((c) => c.co)} initialArea={activeTech} initialCompany={company} />{canEdit && <Button size="sm" variant="ghost" onClick={() => setEditAreas(true)}><Sparkles className="mr-1 h-4 w-4" />{l("AI 研究方向", "AI research areas")}</Button>}</div>
       </div>
       <div>
         <div className="min-w-0">
