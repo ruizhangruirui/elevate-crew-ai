@@ -62,6 +62,7 @@ export function TalentPoolBoard({ readOnly = false }: { readOnly?: boolean }) {
   const runBulkUpload = async (files: File[]) => {
     const list = files.slice(0, 50);
     if (files.length > 50) toast.info(l("一次最多 50 份，已取前 50 份", "Max 50 files at once; using the first 50"));
+    const targetCat = category !== "all" && category !== "__none" ? category : null;
     stopRef.current = false;
     const failed: string[] = [];
     setUploads({ done: 0, total: list.length, failed });
@@ -73,7 +74,7 @@ export function TalentPoolBoard({ readOnly = false }: { readOnly?: boolean }) {
         if (file.size > 10 * 1024 * 1024) throw new Error("> 10 MB");
         const buf = new Uint8Array(await file.arrayBuffer());
         let bin = ""; for (let j = 0; j < buf.length; j += 0x8000) bin += String.fromCharCode(...buf.subarray(j, j + 0x8000));
-        const { id } = await save({ data: { name: "", cv_base64: btoa(bin), ...(aiProvider ? { provider: aiProvider } : {}) } });
+        const { id } = await save({ data: { name: "", cv_base64: btoa(bin), ...(targetCat ? { category: targetCat } : {}), ...(aiProvider ? { provider: aiProvider } : {}) } });
         await analyze({ data: { id, lang, provider: aiProvider } }).catch(() => undefined);
       } catch { failed.push(file.name); }
       setUploads({ done: i + 1, total: list.length, failed });
