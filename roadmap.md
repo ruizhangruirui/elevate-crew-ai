@@ -1,3 +1,4 @@
+- [x] Expand default talent Excel export to the eleven requested columns; unknown team, Scholar, other websites and joining willingness remain blank without inference.
 - [x] Generate research-area catalog from CV evidence with AI and review/edit/save; preserve existing coverage. Four synthetic CVs passed real AI generation, 14 targeted tests passed, and isolated desktop/mobile review-save checks passed.
 - [ ] Verify AI area generation and saved catalog in a real app-owned session (blocked: app-owned login unavailable).
 - [x] Add selected-talent Excel export with configurable columns from pool list and map talent details, sharing selection across views.
