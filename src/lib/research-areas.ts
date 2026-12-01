@@ -3,6 +3,11 @@ export type ResearchAreaProposal = { name: string; evidence: { sample_id: string
 
 const normalized = (text: string) => text.toLowerCase().replace(/\s+/g, " ").trim();
 
+/** Synced records can retain a Manual label after email deduplication. */
+export function isManualMapTalent(talent: { source: string | null; teamtailor_candidate_id: string | null }): boolean {
+  return talent.source === "Manual" && !talent.teamtailor_candidate_id;
+}
+
 /** Accept only proposed areas backed by a verbatim quote from a supplied CV. */
 export function verifiedResearchAreas(proposals: ResearchAreaProposal[], samples: ResearchSample[]): string[] {
   const sources = new Map(samples.map((sample) => [sample.id, normalized(sample.text)]));

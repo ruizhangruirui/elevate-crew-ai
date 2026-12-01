@@ -81,3 +81,5 @@
 - [ ] Verify signed-in To onboard → People → Filled on the company server (blocked: app-owned login and company server unavailable).
 - [x] Talent pool collapsed card: companies, LinkedIn, contacted, location; hide phone/email
 - [x] Talent Map Word download filtered by companies and research areas.
+- [x] Limit Talent Map automatic classification to manually maintained talent, excluding TeamTailor imports and linked records in catalog samples, automatic remapping and AI analysis saves; 19 regression tests passed.
+- [ ] Verify manual-only map remapping through a real app-owned session (blocked: app-owned login unavailable).

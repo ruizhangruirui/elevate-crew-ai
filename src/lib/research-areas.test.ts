@@ -1,8 +1,21 @@
 import { describe, it } from "node:test";
-import { deepStrictEqual } from "node:assert/strict";
-import { verifiedResearchAreas, researchAreasWithCoverage } from "./research-areas";
+import { deepStrictEqual, strictEqual } from "node:assert/strict";
+import { verifiedResearchAreas, researchAreasWithCoverage, isManualMapTalent } from "./research-areas";
 
 describe("AI-derived research areas", () => {
+  it("includes manually maintained talents in map classification", () => {
+    strictEqual(isManualMapTalent({ source: "Manual", teamtailor_candidate_id: null }), true);
+  });
+  it("excludes TeamTailor-synced candidates from map classification", () => {
+    strictEqual(isManualMapTalent({ source: "TeamTailor", teamtailor_candidate_id: "tt-123" }), false);
+    strictEqual(isManualMapTalent({ source: "TeamTailor", teamtailor_candidate_id: null }), false);
+  });
+  it("excludes manual records subsequently linked to TeamTailor", () => {
+    strictEqual(isManualMapTalent({ source: "Manual", teamtailor_candidate_id: "tt-123" }), false);
+  });
+  it("does not treat unknown sources as manually maintained", () => {
+    strictEqual(isManualMapTalent({ source: null, teamtailor_candidate_id: null }), false);
+  });
   const samples = [{ id: "cv1", text: "Built distributed inference systems and evaluated vision models." }];
   it("accepts an area supported by the actual CV", () => {
     deepStrictEqual(verifiedResearchAreas([{ name: "AI Inference", evidence: [{ sample_id: "cv1", quote: "distributed inference systems" }] }], samples), ["AI Inference"]);

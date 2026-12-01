@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { generateTechAreas, reclassifyTalentAreas, saveTechAreas } from "@/lib/talent-pool.functions";
 import { AiProviderSelect } from "@/components/AiProviderSelect";
 import type { AiProvider } from "@/lib/ai.functions";
-import { researchAreasWithCoverage } from "@/lib/research-areas";
+import { researchAreasWithCoverage, isManualMapTalent } from "@/lib/research-areas";
 import { buildTechLandscape, companyMoves, DEFAULT_TECH_AREAS, normalizeCompany } from "@/lib/talent-map";
 import type { TalentRow } from "@/lib/talent-pool";
 import { TalentMapInsights } from "@/components/TalentMapInsights";
@@ -31,9 +31,9 @@ export function TalentMap({ talents, areas, canEdit, canAnalyze = false, selecte
   const reclassify = useServerFn(reclassifyTalentAreas);
   const [reclass, setReclass] = useState<{ done: number; total: number } | null>(null);
   const stopReclass = useRef(false);
-  /** After a catalog change, re-map every person with a readable CV onto the new areas. */
+  /** After a catalog change, re-map only manually maintained people with readable CVs. */
   const runReclassify = async (provider?: AiProvider) => {
-    const ids = talents.filter((t) => !t.archived && t.has_cv_text).map((t) => t.id);
+    const ids = talents.filter((t) => !t.archived && t.has_cv_text && isManualMapTalent(t)).map((t) => t.id);
     if (!ids.length) { onChanged(); return; }
     stopReclass.current = false;
     setReclass({ done: 0, total: ids.length });

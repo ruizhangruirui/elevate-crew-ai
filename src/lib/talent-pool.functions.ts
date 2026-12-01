@@ -3,7 +3,7 @@ import { z } from "zod";
 import { admin, requireUser, type AppUser } from "./auth.server";
 import { TECH_AREA_CATALOG_KEY, parseAreas, pickArea } from "./talent-map";
 import { talentNameInput, verifiedCvName, verifiedCvLocation } from "./talent-intake";
-import { verifiedResearchAreas } from "./research-areas";
+import { verifiedResearchAreas, isManualMapTalent } from "./research-areas";
 import { talentSyncLookup, sanitizeMatches, clampScore, type TalentRow, type TalentRoleMatch, type TalentDirection, type TalentBreakdown } from "./talent-pool";
 
 const POOL_ROLES = ["owner", "hr", "recruiter"] as const;
@@ -55,10 +55,11 @@ export const generateTechAreas = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await requireUser(["owner", "hr"]);
     const db = await admin();
-    const { data: rows, error } = await db.from("talent_pool").select("id,cv_text")
-      .eq("archived", false).not("cv_text", "is", null).order("created_at", { ascending: false }).limit(40);
+    const { data: rows, error } = await db.from("talent_pool").select("id,cv_text,source,teamtailor_candidate_id")
+      .eq("archived", false).eq("source", "Manual").is("teamtailor_candidate_id", null)
+      .not("cv_text", "is", null).order("created_at", { ascending: false }).limit(40);
     if (error) throw new Error(error.message);
-    const samples = (rows ?? []).map((row, index) => ({ id: `sample_${index + 1}`, text: typeof row.cv_text === "string" ? row.cv_text.trim().slice(0, 4000) : "" })).filter((sample) => sample.text.length >= 80);
+    const samples = (rows ?? []).filter(isManualMapTalent).map((row, index) => ({ id: `sample_${index + 1}`, text: typeof row.cv_text === "string" ? row.cv_text.trim().slice(0, 4000) : "" })).filter((sample) => sample.text.length >= 80);
     if (!samples.length) throw new Error("暂无可读取的简历，请先上传简历或在人才列表运行 AI 分析。 / No readable CVs; upload CVs or run talent analysis first.");
     const { proposeResearchAreas } = await import("./research-areas.server");
     const proposal = await proposeResearchAreas(samples, data.provider);
@@ -82,16 +83,17 @@ export const saveTechAreas = createServerFn({ method: "POST" })
     return { areas: names };
   });
 
-/** Re-map people with readable CVs onto the current catalog so the map follows catalog edits. */
+/** Re-map manually maintained people only; TeamTailor records must not be reclassified. */
 export const reclassifyTalentAreas = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ ids: z.array(z.string().uuid()).min(1).max(10), provider: z.enum(["openai", "huawei"]).optional() }).parse(d))
   .handler(async ({ data }) => {
     await requireUser(["owner", "hr"]);
     const db = await admin();
     const areas = await loadAreas(db);
-    const { data: rows, error } = await db.from("talent_pool").select("id,cv_text").in("id", data.ids).eq("archived", false);
+    const { data: rows, error } = await db.from("talent_pool").select("id,cv_text,source,teamtailor_candidate_id").in("id", data.ids).eq("archived", false)
+      .eq("source", "Manual").is("teamtailor_candidate_id", null);
     if (error) throw new Error(error.message);
-    const samples = (rows ?? []).map((r) => ({ id: r.id as string, cv: typeof r.cv_text === "string" ? r.cv_text.trim().slice(0, 4000) : "" })).filter((r) => r.cv.length >= 80);
+    const samples = (rows ?? []).filter(isManualMapTalent).map((r) => ({ id: r.id as string, cv: typeof r.cv_text === "string" ? r.cv_text.trim().slice(0, 4000) : "" })).filter((r) => r.cv.length >= 80);
     if (!samples.length) return { updated: 0, skipped: data.ids.length };
     const { generateStructured } = await import("./ai-gateway.server");
     const out = await generateStructured<{ results: { id: string; tech_area: string; tech_areas_secondary: string[] }[] }>({
@@ -108,7 +110,8 @@ export const reclassifyTalentAreas = createServerFn({ method: "POST" })
       if (!r) continue;
       const main = pickArea(r.tech_area, areas);
       const secondary = [...new Set((r.tech_areas_secondary ?? []).map((a) => pickArea(a, areas)).filter((a): a is string => !!a && a !== main))].slice(0, 2);
-      const { error: e } = await db.from("talent_pool").update({ tech_area: main, tech_areas_secondary: secondary, updated_at: new Date().toISOString() } as never).eq("id", s.id);
+      const { error: e } = await db.from("talent_pool").update({ tech_area: main, tech_areas_secondary: secondary, updated_at: new Date().toISOString() } as never).eq("id", s.id)
+        .eq("source", "Manual").is("teamtailor_candidate_id", null);
       if (!e) updated++;
     }
     return { updated, skipped: data.ids.length - updated };
@@ -435,8 +438,10 @@ export const analyzeTalent = createServerFn({ method: "POST" })
       current_title: out.current_title?.trim().slice(0, 200) || null,
       education: verifyPaired([...new Set((out.education ?? []).map((c) => c.trim().slice(0, 200)).filter(Boolean))].slice(0, 4), cv),
       previous_roles: verifyPaired([...new Set((out.previous_roles ?? []).map((c) => c.trim().slice(0, 200)).filter(Boolean))].slice(0, 4), cv),
-      tech_area: pickArea(out.tech_area, areas),
-      tech_areas_secondary: [...new Set((out.tech_areas_secondary ?? []).map((a) => pickArea(a, areas)).filter((a): a is string => !!a))].filter((a) => a !== pickArea(out.tech_area, areas)).slice(0, 2),
+      ...(isManualMapTalent(t) ? {
+        tech_area: pickArea(out.tech_area, areas),
+        tech_areas_secondary: [...new Set((out.tech_areas_secondary ?? []).map((a) => pickArea(a, areas)).filter((a): a is string => !!a))].filter((a) => a !== pickArea(out.tech_area, areas)).slice(0, 2),
+      } : {}),
       previous_companies: verifyNames([...new Set((out.previous_companies ?? []).map((c) => c.trim()).filter(Boolean))].slice(0, 6), cv),
     };
     const { error: e } = await db.from("talent_pool").update(result as never).eq("id", data.id);
