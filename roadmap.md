@@ -1,3 +1,6 @@
+- [x] Add combined Talent Pool keyword search with AND matching across profile fields, comma/space separators and quoted phrases.
+- [x] Validate combined keyword search and Excel regressions: 13 tests passed; preview build OK.
+- [ ] Verify combined search in the signed-in Talent Pool (blocked: app-owned login unavailable; actual page redirects to /auth).
 - [x] Improve Talent List bulk selection and extract CV-evidenced current location for display and Excel export; 20 targeted tests and isolated desktop/mobile multi-select + downloaded workbook checks passed.
 - [ ] Verify location AI save/readback through a real app-owned session (blocked: app-owned login unavailable); existing talents need re-analysis to extract missing location.
 - [x] Expand default talent Excel export to the eleven requested columns; unknown team, Scholar, other websites and joining willingness remain blank without inference.

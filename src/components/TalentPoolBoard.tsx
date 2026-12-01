@@ -20,6 +20,7 @@ import { TalentMap } from "@/components/TalentMap";
 import { QS_EDITION, talentHighlights } from "@/lib/talent-highlights";
 import { TalentExport } from "@/components/TalentExport";
 import { Checkbox } from "@/components/ui/checkbox";
+import { matchesTalentSearch, talentSearchTerms } from "@/lib/talent-search";
 
 const PAGE = 20;
 const scoreTone = (s: number | null) =>
@@ -102,7 +103,7 @@ export function TalentPoolBoard({ readOnly = false }: { readOnly?: boolean }) {
   };
 
   const rows = useMemo(() => {
-    const s = q.trim().toLowerCase();
+    const terms = talentSearchTerms(q);
     return (data?.talents ?? [])
       .filter((t) => t.archived === showArchived)
       .filter((t) => category === "all" || (category === "__none" ? !t.category : t.category === category))
@@ -110,7 +111,7 @@ export function TalentPoolBoard({ readOnly = false }: { readOnly?: boolean }) {
       .filter((t) => !linkedinOnly || !!t.linkedin_url?.trim())
       .filter((t) => (t.ai_score ?? 0) >= Number(minScore))
       .filter((t) => roleFilter === "all" || t.ai_role_matches.some((m) => m.role_id === roleFilter))
-      .filter((t) => !s || [t.name, t.email, t.headline, t.location, t.current_title, t.current_company, ...(t.previous_companies ?? []), ...(t.education ?? []), ...(t.previous_roles ?? []), t.tech_area, ...(t.tech_areas_secondary ?? []), ...t.tags, ...t.teamtailor_applied_jobs, ...t.ai_directions.map((d) => d.direction)].some((v) => v?.toLowerCase().includes(s)))
+      .filter((t) => matchesTalentSearch(t, terms))
       .sort((a, b) => (b.ai_score ?? -1) - (a.ai_score ?? -1));
   }, [data, q, source, minScore, roleFilter, showArchived, category, linkedinOnly]);
   const categories = useMemo(() => {
@@ -178,7 +179,7 @@ export function TalentPoolBoard({ readOnly = false }: { readOnly?: boolean }) {
       <div className="card-glass flex flex-wrap items-center gap-2 p-3">
         <div className="relative">
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} placeholder={l("搜索姓名、公司、学校、学位、职位…", "Search name, company, school, degree, title…")} className="h-9 w-56 pl-8 text-sm" />
+          <Input value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} aria-label={l("搜索人才", "Search talents")} placeholder={l("组合搜索：NVIDIA PhD 推理", "Search: NVIDIA PhD inference")} className="h-9 w-64 max-w-full pl-8 text-sm" />
         </div>
         <Select value={source} onValueChange={(v) => { setSource(v); setPage(0); }}>
           <SelectTrigger className="h-9 w-36 text-sm"><SelectValue /></SelectTrigger>
