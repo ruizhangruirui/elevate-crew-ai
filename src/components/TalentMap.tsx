@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { ArrowLeft, Building2, ChevronDown, ChevronRight, Cpu, Sparkles, X } from "lucide-react";
@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { generateTechAreas, saveTechAreas } from "@/lib/talent-pool.functions";
+import { generateTechAreas, reclassifyTalentAreas, saveTechAreas } from "@/lib/talent-pool.functions";
 import { AiProviderSelect } from "@/components/AiProviderSelect";
 import type { AiProvider } from "@/lib/ai.functions";
 import { researchAreasWithCoverage } from "@/lib/research-areas";
@@ -28,6 +28,27 @@ export function TalentMap({ talents, areas, canEdit, canAnalyze = false, selecte
   const [company, setCompany] = useState<string | null>(null);
   const [pick, setPick] = useState<{ area: string; company: string | null } | null>(null);
   const [person, setPerson] = useState<TalentRow | null>(null);
+  const reclassify = useServerFn(reclassifyTalentAreas);
+  const [reclass, setReclass] = useState<{ done: number; total: number } | null>(null);
+  const stopReclass = useRef(false);
+  /** After a catalog change, re-map every person with a readable CV onto the new areas. */
+  const runReclassify = async (provider?: AiProvider) => {
+    const ids = talents.filter((t) => !t.archived && t.has_cv_text).map((t) => t.id);
+    if (!ids.length) { onChanged(); return; }
+    stopReclass.current = false;
+    setReclass({ done: 0, total: ids.length });
+    let updated = 0;
+    for (let i = 0; i < ids.length; i += 8) {
+      if (stopReclass.current) break;
+      try { updated += (await reclassify({ data: { ids: ids.slice(i, i + 8), ...(provider ? { provider } : {}) } })).updated; }
+      catch (e) { toast.error((e as Error).message); break; }
+      setReclass({ done: Math.min(i + 8, ids.length), total: ids.length });
+      onChanged();
+    }
+    setReclass(null);
+    onChanged();
+    toast.success(l(`已按新方向重新归类 ${updated} 人`, `${updated} people re-mapped to the new areas`));
+  };
   const [editAreas, setEditAreas] = useState(false);
   const [showMoves, setShowMoves] = useState(false);
   const companies = useMemo(() => {
@@ -117,12 +138,19 @@ export function TalentMap({ talents, areas, canEdit, canAnalyze = false, selecte
           {!!person.ai_role_matches.length && <div><h4 className="mb-2 text-sm font-semibold">{l("适配开放岗位", "Matching open positions")}</h4><ul className="divide-y divide-border/60">{person.ai_role_matches.map((r) => <li key={r.role_id} className="flex items-start justify-between gap-3 py-2 text-sm"><span className="min-w-0 break-words">{r.role_title}</span><span className="shrink-0 font-semibold text-ok">{r.fit_score}</span></li>)}</ul></div>}
         </div>
       </DialogContent></Dialog>}
-      {editAreas && <AreasDialog areas={areas} onClose={() => setEditAreas(false)} onSaved={onChanged} />}
+      {reclass && (
+        <div role="status" className="card-glass fixed bottom-4 right-4 z-50 flex items-center gap-3 p-3 text-sm">
+          <Sparkles className="h-4 w-4 animate-pulse text-brand" />
+          <span>{l(`重新归类中 ${reclass.done}/${reclass.total}`, `Re-mapping ${reclass.done}/${reclass.total}`)}</span>
+          <Button size="sm" variant="outline" onClick={() => { stopReclass.current = true; }}>{l("停止", "Stop")}</Button>
+        </div>
+      )}
+      {editAreas && <AreasDialog areas={areas} onClose={() => setEditAreas(false)} onSaved={(p) => { onChanged(); void runReclassify(p); }} />}
     </div>
   );
 }
 
-function AreasDialog({ areas, onClose, onSaved }: { areas: string[]; onClose: () => void; onSaved: () => void }) {
+function AreasDialog({ areas, onClose, onSaved }: { areas: string[]; onClose: () => void; onSaved: (provider?: AiProvider) => void }) {
   const { lang } = useI18n();
   const l = (zh: string, en: string) => (lang === "zh" ? zh : en);
   const save = useServerFn(saveTechAreas);
@@ -143,7 +171,7 @@ function AreasDialog({ areas, onClose, onSaved }: { areas: string[]; onClose: ()
   const list = text.split("\n").map((s) => s.trim()).filter(Boolean);
   const submit = async () => {
     setBusy(true);
-    try { await save({ data: { areas: list } }); toast.success(l("方向大类已保存，重新分析后生效", "Tech areas saved; rerun analysis to apply")); onSaved(); onClose(); }
+    try { await save({ data: { areas: list } }); toast.success(l("方向已保存，正在重新归类人才", "Areas saved; re-mapping people")); onSaved(provider); onClose(); }
     catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   };
   return (

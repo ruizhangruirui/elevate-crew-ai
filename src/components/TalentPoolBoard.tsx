@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Archive, Briefcase, History, Check, ChevronDown, ExternalLink, FileUp, FolderCog, GraduationCap, Linkedin, MapPin, Pencil, Plus, RefreshCw, Search, Sparkles, Square, Tag, Trash2, X } from "lucide-react";
+import { Archive, Briefcase, History, Check, ChevronDown, ExternalLink, FileUp, FolderCog, GraduationCap, Linkedin, MapPin, Pencil, Plus, RefreshCw, Search, Sparkles, Square, Tag, Trash2, Upload, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { formatDate } from "@/lib/dates";
 import { Button } from "@/components/ui/button";
@@ -56,6 +56,33 @@ export function TalentPoolBoard({ readOnly = false }: { readOnly?: boolean }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [aiProvider, setAiProvider] = useState<AiProvider | undefined>(undefined);
   const refresh = () => qc.invalidateQueries({ queryKey: ["talent-pool"] });
+  const cvInputRef = useRef<HTMLInputElement>(null);
+  const [uploads, setUploads] = useState<{ done: number; total: number; failed: string[] } | null>(null);
+  /** Bulk CV upload: one talent per readable file, name taken from the CV, then AI analysis. */
+  const runBulkUpload = async (files: File[]) => {
+    const list = files.slice(0, 50);
+    if (files.length > 50) toast.info(l("一次最多 50 份，已取前 50 份", "Max 50 files at once; using the first 50"));
+    stopRef.current = false;
+    const failed: string[] = [];
+    setUploads({ done: 0, total: list.length, failed });
+    for (let i = 0; i < list.length; i++) {
+      if (stopRef.current) break;
+      const file = list[i]!;
+      try {
+        if (file.size > 10 * 1024 * 1024) throw new Error("> 10 MB");
+        const buf = new Uint8Array(await file.arrayBuffer());
+        let bin = ""; for (let j = 0; j < buf.length; j += 0x8000) bin += String.fromCharCode(...buf.subarray(j, j + 0x8000));
+        const { id } = await save({ data: { name: "", cv_base64: btoa(bin), ...(aiProvider ? { provider: aiProvider } : {}) } });
+        await analyze({ data: { id, lang, provider: aiProvider } }).catch(() => undefined);
+      } catch { failed.push(file.name); }
+      setUploads({ done: i + 1, total: list.length, failed });
+      if ((i + 1) % 3 === 0) refresh();
+    }
+    refresh();
+    setUploads(null);
+    if (failed.length) toast.error(l(`${failed.length} 份无法读取：${failed.join("、")}`, `${failed.length} unreadable: ${failed.join(", ")}`));
+    else toast.success(l(`已上传 ${list.length} 份简历`, `${list.length} CVs uploaded`));
+  };
 
   const syncM = useMutation({
     mutationFn: () => sync(),
@@ -200,6 +227,16 @@ export function TalentPoolBoard({ readOnly = false }: { readOnly?: boolean }) {
             <Button variant="outline" size="sm" disabled={syncM.isPending} onClick={() => syncM.mutate()}>
               <RefreshCw className={`mr-1 h-4 w-4 ${syncM.isPending ? "animate-spin" : ""}`} />{l("从 TeamTailor 同步", "Sync from TeamTailor")}
             </Button>
+            <input ref={cvInputRef} type="file" multiple accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="hidden" aria-label={l("选择简历文件", "Choose CV files")}
+              onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ""; if (f.length) void runBulkUpload(f); }} />
+            {uploads ? (
+              <span role="status" className="flex items-center gap-2 text-sm">
+                <Upload className="h-4 w-4 animate-pulse text-brand" />{l(`上传中 ${uploads.done}/${uploads.total}`, `Uploading ${uploads.done}/${uploads.total}`)}
+                <Button size="sm" variant="ghost" onClick={() => { stopRef.current = true; }}>{l("停止", "Stop")}</Button>
+              </span>
+            ) : (
+              <Button variant="outline" size="sm" onClick={() => cvInputRef.current?.click()}><Upload className="mr-1 h-4 w-4" />{l("批量上传简历", "Bulk upload CVs")}</Button>
+            )}
             <Button size="sm" onClick={() => setEditing("new")}><Plus className="mr-1 h-4 w-4" />{l("添加人才", "Add talent")}</Button>
           </div>
         )}
