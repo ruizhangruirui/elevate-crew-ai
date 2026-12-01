@@ -1,3 +1,5 @@
+- [x] Improve Talent List bulk selection and extract CV-evidenced current location for display and Excel export; 20 targeted tests and isolated desktop/mobile multi-select + downloaded workbook checks passed.
+- [ ] Verify location AI save/readback through a real app-owned session (blocked: app-owned login unavailable); existing talents need re-analysis to extract missing location.
 - [x] Expand default talent Excel export to the eleven requested columns; unknown team, Scholar, other websites and joining willingness remain blank without inference.
 - [x] Generate research-area catalog from CV evidence with AI and review/edit/save; preserve existing coverage. Four synthetic CVs passed real AI generation, 14 targeted tests passed, and isolated desktop/mobile review-save checks passed.
 - [ ] Verify AI area generation and saved catalog in a real app-owned session (blocked: app-owned login unavailable).

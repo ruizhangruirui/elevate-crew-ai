@@ -9,3 +9,13 @@ export function verifiedCvName(value: string | null | undefined, cv: string): st
   const needle = normalize(name);
   return needle && ` ${normalize(cv)} `.includes(` ${needle} `) ? name : "";
 }
+
+/** Require the full location and its supporting passage, not fuzzy geographic guesses. */
+export function verifiedCvLocation(value: string | null | undefined, evidence: string | null | undefined, cv: string): string | null {
+  const location = value?.trim().slice(0, 200) ?? "";
+  const normalize = (s: string) => s.normalize("NFKD").toLowerCase().replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const passage = normalize(evidence ?? "");
+  const parts = normalize(location).split(" ").filter(Boolean);
+  if (!parts.length || !passage || !` ${normalize(cv)} `.includes(` ${passage} `)) return null;
+  return parts.every((part) => /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(part) ? passage.includes(part) : ` ${passage} `.includes(` ${part} `)) ? location : null;
+}

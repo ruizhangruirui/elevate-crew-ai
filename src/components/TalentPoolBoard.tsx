@@ -67,7 +67,8 @@ export function TalentPoolBoard({ readOnly = false }: { readOnly?: boolean }) {
     setUploads({ done: 0, total: list.length, failed });
     for (let i = 0; i < list.length; i++) {
       if (stopRef.current) break;
-      const file = list[i]!;
+      const file = list[i];
+      if (!file) continue;
       try {
         if (file.size > 10 * 1024 * 1024) throw new Error("> 10 MB");
         const buf = new Uint8Array(await file.arrayBuffer());
@@ -125,7 +126,9 @@ export function TalentPoolBoard({ readOnly = false }: { readOnly?: boolean }) {
     setBulk({ done: 0, total: targets.length, failed: 0 });
     for (let i = 0; i < targets.length; i++) {
       if (stopRef.current) break;
-      try { await analyze({ data: { id: targets[i]!.id, lang, provider: aiProvider } }); }
+      const target = targets[i];
+      if (!target) continue;
+      try { await analyze({ data: { id: target.id, lang, provider: aiProvider } }); }
       catch (e) {
         failed++;
         const msg = (e as Error).message;
@@ -144,6 +147,7 @@ export function TalentPoolBoard({ readOnly = false }: { readOnly?: boolean }) {
   };
   const toggle = (id: string) => setSelected((prev) => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const pageRows = rows.slice(page * PAGE, page * PAGE + PAGE);
+  const pageSelected = pageRows.filter((t) => selected.has(t.id)).length;
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
 
   if (error) return <p className="text-sm text-destructive">{(error as Error).message}</p>;
@@ -291,8 +295,15 @@ export function TalentPoolBoard({ readOnly = false }: { readOnly?: boolean }) {
       })()}
 
       <div className="flex flex-wrap items-center gap-2">
-        <p className="mr-auto text-xs text-muted-foreground">{l(`共 ${rows.length} 人 · 已选 ${selected.size} 人`, `${rows.length} people · ${selected.size} selected`)}</p>
-        <Button variant="ghost" size="sm" disabled={!pageRows.length} onClick={() => setSelected((prev) => new Set([...prev, ...pageRows.map((t) => t.id)]))}>{l("选择本页", "Select page")}</Button>
+        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium">
+          <Checkbox className="h-5 w-5" aria-label={l("选择本页", "Select page")} disabled={!pageRows.length} checked={pageSelected === 0 ? false : pageSelected === pageRows.length ? true : "indeterminate"} onCheckedChange={(checked) => setSelected((prev) => {
+            const next = new Set(prev);
+            for (const talent of pageRows) { if (checked === true) next.add(talent.id); else next.delete(talent.id); }
+            return next;
+          })} />
+          {l("选择本页", "Select page")}
+        </label>
+        <p role="status" className="mr-auto text-sm text-muted-foreground">{l(`共 ${rows.length} 人 · 已选 ${selected.size} 人`, `${rows.length} people · ${selected.size} selected`)}</p>
         <Button variant="ghost" size="sm" disabled={!rows.length} onClick={() => setSelected((prev) => new Set([...prev, ...rows.map((t) => t.id)]))}>{l("选择筛选结果", "Select filtered")}</Button>
         {!!selected.size && <Button variant="ghost" size="sm" onClick={() => setSelected(new Set())}>{l("取消选择", "Clear selection")}</Button>}
         <TalentExport talents={(data?.talents ?? []).filter((t) => selected.has(t.id))} />
@@ -307,7 +318,7 @@ export function TalentPoolBoard({ readOnly = false }: { readOnly?: boolean }) {
           return (
             <article key={t.id} className="card-glass overflow-hidden">
               <div className="flex items-center pl-3">
-              <Checkbox aria-label={l("选择人才", "Select talent") + `: ${t.name || l("待识别姓名", "Name pending")}`} checked={selected.has(t.id)} onCheckedChange={() => toggle(t.id)} />
+              <label className="flex min-h-11 min-w-8 cursor-pointer items-center"><Checkbox className="h-5 w-5" aria-label={l("选择人才", "Select talent") + `: ${t.name || l("待识别姓名", "Name pending")}`} checked={selected.has(t.id)} onCheckedChange={() => toggle(t.id)} /></label>
               <button type="button" className="flex min-w-0 flex-1 items-center gap-3 p-3 text-left" onClick={() => setOpen(isOpen ? null : t.id)} aria-expanded={isOpen}>
                 <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${scoreTone(t.ai_score)}`}>{t.ai_score ?? "—"}</span>
                 <span className="min-w-0 flex-1">
@@ -326,7 +337,7 @@ export function TalentPoolBoard({ readOnly = false }: { readOnly?: boolean }) {
                     {highlights.map((h) => <span key={`${h.kind}-${h.institution ?? ""}`} title={`${h.source === "ai" ? l("AI 摘要，待核实", "AI summary, unverified") : l("资料提及，待核实", "Profile mention, unverified")}: ${h.evidence}`} className={`inline-flex max-w-full items-center gap-1 rounded-md border px-2 py-1 text-xs font-semibold ${h.kind === "qs" ? "border-warn/30 bg-warn/10 text-warn" : "border-brand/30 bg-brand/10 text-brand"}`}><GraduationCap className="h-3.5 w-3.5 shrink-0" /><span className="break-words">{highlightLabel(h)}{h.source === "ai" ? " · AI" : ""}</span></span>)}
                   </span>}
                   <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-                                        {t.location && <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3" />{t.location}</span>}
+                    <span className="inline-flex items-center gap-1 text-sm"><MapPin className="h-3.5 w-3.5 shrink-0" />{t.location || l("地点待补充", "Location unavailable")}</span>
                     {t.linkedin_url && <a onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 text-brand hover:underline" href={t.linkedin_url} target="_blank" rel="noreferrer"><Linkedin className="h-3 w-3" />LinkedIn</a>}
                     <span className={`rounded px-1.5 py-0.5 text-[10px] ${t.contracted ? "bg-ok/10 text-ok" : "bg-muted text-muted-foreground"}`}>{t.contracted ? l("已联系", "Contacted") : l("未联系", "Not contacted")}</span>
                   </span>

@@ -21,6 +21,11 @@ it("exports all eleven requested fields by default with their known data", () =>
 it("never treats contacted as openness to joining or infers missing team and websites", () => {
   deepStrictEqual(talentExportRows([talent, { ...talent, contracted: false }], ["team", "scholar", "websites", "openness"], "en").slice(1), [["", "", "", ""], ["", "", "", ""]]);
 });
+it("includes the analyzed location in the downloadable Excel workbook", async () => {
+  const blob = await buildTalentWorkbook([{ ...talent, location: "Zürich, Switzerland" }], ["name", "location"], "en");
+  const wb = XLSX.read(await blob.arrayBuffer(), { type: "array" });
+  strictEqual(wb.Sheets["Talents"]?.["B2"].v, "Zürich, Switzerland");
+});
 it("does not export a profile headline as a missing current position", () => {
   strictEqual(talentExportRows([{ ...talent, current_title: null, headline: "PhD, computer vision" }], ["title"], "en")[1]?.[0], "");
 });
