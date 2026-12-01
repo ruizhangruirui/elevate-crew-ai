@@ -3,6 +3,7 @@ import { z } from "zod";
 import { admin, requireUser, type AppUser } from "./auth.server";
 import { TECH_AREA_CATALOG_KEY, parseAreas, pickArea } from "./talent-map";
 import { talentNameInput, verifiedCvName } from "./talent-intake";
+import { verifiedResearchAreas } from "./research-areas";
 import { talentSyncLookup, sanitizeMatches, clampScore, type TalentRow, type TalentRoleMatch, type TalentDirection, type TalentBreakdown } from "./talent-pool";
 
 const POOL_ROLES = ["owner", "hr", "recruiter"] as const;
@@ -48,7 +49,25 @@ async function loadAreas(db: Db): Promise<string[]> {
   return parseAreas((data?.[0] as { name?: string } | undefined)?.name);
 }
 
-/** Talent Map tech areas: a short fixed list the AI must choose from, so people stay comparable. */
+/** Generate a draft from readable CV samples; only an explicit review/save changes the catalog. */
+export const generateTechAreas = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ provider: z.enum(["openai", "huawei"]).optional() }).parse(d))
+  .handler(async ({ data }) => {
+    await requireUser(["owner", "hr"]);
+    const db = await admin();
+    const { data: rows, error } = await db.from("talent_pool").select("id,cv_text")
+      .eq("archived", false).not("cv_text", "is", null).order("created_at", { ascending: false }).limit(40);
+    if (error) throw new Error(error.message);
+    const samples = (rows ?? []).map((row, index) => ({ id: `sample_${index + 1}`, text: typeof row.cv_text === "string" ? row.cv_text.trim().slice(0, 4000) : "" })).filter((sample) => sample.text.length >= 80);
+    if (!samples.length) throw new Error("暂无可读取的简历，请先上传简历或在人才列表运行 AI 分析。 / No readable CVs; upload CVs or run talent analysis first.");
+    const { proposeResearchAreas } = await import("./research-areas.server");
+    const proposal = await proposeResearchAreas(samples, data.provider);
+    const areas = verifiedResearchAreas(proposal.areas, samples);
+    if (areas.length < 3) throw new Error("简历证据不足以形成至少 3 个研究方向，现有方向未更改。 / Insufficient CV evidence for at least 3 research areas; current areas are unchanged.");
+    return { areas, sampleCount: samples.length };
+  });
+
+/** Persist the AI-derived, human-reviewed taxonomy used for individual CV classification. */
 export const saveTechAreas = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ areas: z.array(z.string().trim().min(1).max(60)).min(3).max(15) }).parse(d))
   .handler(async ({ data }) => {

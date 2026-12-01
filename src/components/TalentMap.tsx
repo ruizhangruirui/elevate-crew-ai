@@ -1,13 +1,16 @@
 import { useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { ArrowLeft, Building2, ChevronDown, ChevronRight, Cpu, Settings2, X } from "lucide-react";
+import { ArrowLeft, Building2, ChevronDown, ChevronRight, Cpu, Sparkles, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { saveTechAreas } from "@/lib/talent-pool.functions";
+import { generateTechAreas, saveTechAreas } from "@/lib/talent-pool.functions";
+import { AiProviderSelect } from "@/components/AiProviderSelect";
+import type { AiProvider } from "@/lib/ai.functions";
+import { researchAreasWithCoverage } from "@/lib/research-areas";
 import { buildTechLandscape, companyMoves, DEFAULT_TECH_AREAS, normalizeCompany } from "@/lib/talent-map";
 import type { TalentRow } from "@/lib/talent-pool";
 import { TalentMapInsights } from "@/components/TalentMapInsights";
@@ -18,7 +21,7 @@ import { TalentExport } from "@/components/TalentExport";
 export function TalentMap({ talents, areas, canEdit, canAnalyze = false, selected = new Set<string>(), onToggle, onSelectMany, onClearSelection, onChanged }: { talents: TalentRow[]; areas: string[]; canEdit: boolean; canAnalyze?: boolean; selected?: Set<string>; onToggle?: (id: string) => void; onSelectMany?: (ids: string[]) => void; onClearSelection?: () => void; onChanged: () => void }) {
   const { lang } = useI18n();
   const l = (zh: string, en: string) => (lang === "zh" ? zh : en);
-  const landscape = useMemo(() => buildTechLandscape(talents, areas.length ? areas : [...DEFAULT_TECH_AREAS]), [talents, areas]);
+  const landscape = useMemo(() => buildTechLandscape(talents, researchAreasWithCoverage(areas.length ? areas : [...DEFAULT_TECH_AREAS], talents)), [talents, areas]);
   const moves = useMemo(() => companyMoves(talents), [talents]);
   const [tech, setTech] = useState<string | null>(null);
   const [company, setCompany] = useState<string | null>(null);
@@ -61,7 +64,7 @@ export function TalentMap({ talents, areas, canEdit, canAnalyze = false, selecte
           </Select>
         </div>
       </div>
-      {canEdit && <div className="flex max-w-2xl justify-end"><Button size="sm" variant="ghost" onClick={() => setEditAreas(true)}><Settings2 className="mr-1 h-4 w-4" />{l("编辑技术方向", "Edit tech areas")}</Button></div>}
+      {canEdit && <div className="flex max-w-2xl justify-end"><Button size="sm" variant="ghost" onClick={() => setEditAreas(true)}><Sparkles className="mr-1 h-4 w-4" />{l("AI 研究方向", "AI research areas")}</Button></div>}
       </div>
       <div>
         <div className="min-w-0">
@@ -122,8 +125,20 @@ function AreasDialog({ areas, onClose, onSaved }: { areas: string[]; onClose: ()
   const { lang } = useI18n();
   const l = (zh: string, en: string) => (lang === "zh" ? zh : en);
   const save = useServerFn(saveTechAreas);
+  const generate = useServerFn(generateTechAreas);
   const [text, setText] = useState(areas.join("\n"));
   const [busy, setBusy] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const [provider, setProvider] = useState<AiProvider | undefined>(undefined);
+  const [sampleCount, setSampleCount] = useState<number | null>(null);
+  const propose = async () => {
+    setGenerating(true);
+    try {
+      const result = await generate({ data: provider ? { provider } : {} });
+      setText(result.areas.join("\n")); setSampleCount(result.sampleCount);
+      toast.success(l("AI 研究方向已生成，待复核保存", "AI research areas generated; ready for review"));
+    } catch (e) { toast.error((e as Error).message); } finally { setGenerating(false); }
+  };
   const list = text.split("\n").map((s) => s.trim()).filter(Boolean);
   const submit = async () => {
     setBusy(true);
@@ -131,13 +146,16 @@ function AreasDialog({ areas, onClose, onSaved }: { areas: string[]; onClose: ()
     catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   };
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
+    <Dialog open onOpenChange={(o) => !o && !busy && !generating && onClose()}>
       <DialogContent>
-        <DialogHeader><DialogTitle>{l("编辑方向大类", "Edit tech areas")}</DialogTitle></DialogHeader>
-        <Textarea aria-label={l("研究方向", "Research areas")} rows={12} value={text} onChange={(e) => setText(e.target.value)} />
+        <DialogHeader><DialogTitle>{l("AI 研究方向", "AI research areas")}</DialogTitle></DialogHeader>
+        <div className="flex flex-wrap items-center gap-2"><AiProviderSelect value={provider} onChange={setProvider} /><Button disabled={busy || generating} onClick={propose}><Sparkles className={`mr-2 h-4 w-4 ${generating ? "animate-pulse" : ""}`} />{generating ? l("分析简历中…", "Analyzing CVs…") : l("从简历生成方向", "Generate from CVs")}</Button></div>
+        <label htmlFor="research-area-review" className="text-sm font-medium">{l("复核与调整", "Review & adjust")}</label>
+        <Textarea id="research-area-review" aria-label={l("研究方向", "Research areas")} disabled={busy || generating} rows={10} value={text} onChange={(e) => setText(e.target.value)} />
+        {sampleCount !== null && <p className="text-xs leading-5 text-muted-foreground">{l(`基于 ${sampleCount} 份简历片段样本，不代表人才库全貌或公司实际投入。`, `Based on excerpts from ${sampleCount} CV samples, not the entire pool or actual company investment.`)}</p>}
         <DialogFooter className="gap-2">
-          <Button variant="ghost" onClick={() => setText(DEFAULT_TECH_AREAS.join("\n"))}>{l("恢复默认", "Reset")}</Button>
-          <Button disabled={busy || list.length < 3 || list.length > 15} onClick={submit}>{l("保存", "Save")}</Button>
+          <Button variant="ghost" disabled={busy || generating} onClick={onClose}>{l("取消", "Cancel")}</Button>
+          <Button disabled={busy || generating || list.length < 3 || list.length > 15} onClick={submit}>{l("保存方向", "Save areas")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

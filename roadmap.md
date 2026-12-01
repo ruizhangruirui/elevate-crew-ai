@@ -1,3 +1,5 @@
+- [x] Generate research-area catalog from CV evidence with AI and review/edit/save; preserve existing coverage. Four synthetic CVs passed real AI generation, 14 targeted tests passed, and isolated desktop/mobile review-save checks passed.
+- [ ] Verify AI area generation and saved catalog in a real app-owned session (blocked: app-owned login unavailable).
 - [x] Add selected-talent Excel export with configurable columns from pool list and map talent details, sharing selection across views.
 - [ ] Verify Excel export through a real app-owned session (blocked: app-owned login unavailable).
 - [x] Add on-demand Talent Map AI insights from server-loaded filtered aggregate counts; reuse AI provider and preserve manager read-only access.
