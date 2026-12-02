@@ -36,48 +36,6 @@ import { formatDate } from "@/lib/dates";
 import { normalizedCandidate, recruitingStageOptions, OFFER_STAGES } from "@/lib/offer-workflow";
 import { startOffer, getOffer, mutateOffer } from "@/lib/offer-workflow.functions";
 import { OfferApprovalDialog } from "@/components/OfferApprovalBoard";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-
-function AiScoreDetail({ c, lang, canRerun, onRerun }: { c: Candidate; lang: string; canRerun: boolean; onRerun: () => void }) {
-  const zh = lang === "zh";
-  let reasons: Record<string, string> = {};
-  try { reasons = c.ai_reasons ? JSON.parse(c.ai_reasons) : {}; } catch { reasons = {}; }
-  const tone = (n: number) => (n >= 75 ? "bg-ok/15 text-ok" : n >= 55 ? "bg-brand/12 text-brand" : "bg-muted text-muted-foreground");
-  const dims: [string, string, number | null | undefined, string][] = [
-    ["jd_fit", zh ? "JD 匹配度" : "JD fit", c.ai_jd_fit, "40%"],
-    ["education", zh ? "教育背景" : "Education", c.ai_education, "15%"],
-    ["experience", zh ? "工作经历" : "Experience", c.ai_experience, "15%"],
-    ["skills", zh ? "技能" : "Skills", c.ai_skills, "15%"],
-    ["publications", zh ? "论文 / 成果" : "Publications", c.ai_publications, "15%"],
-  ];
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <button type="button" title={zh ? "查看评分详情" : "View score details"} className={`inline-block min-w-8 rounded px-1.5 py-0.5 text-center text-xs font-semibold tabular-nums underline-offset-2 hover:underline ${tone(c.ai_score ?? 0)}`}>{c.ai_score}</button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-80 space-y-3 text-xs">
-        <div className="flex items-baseline justify-between">
-          <p className="font-semibold">{c.name}</p>
-          <span className={`rounded px-1.5 py-0.5 font-semibold tabular-nums ${tone(c.ai_score ?? 0)}`}>{zh ? "总分" : "Overall"} {c.ai_score}</span>
-        </div>
-        {c.ai_summary && <p className="text-muted-foreground">{c.ai_summary}</p>}
-        <ul className="space-y-2">
-          {dims.map(([k, label, v, w]) => (
-            <li key={k}>
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-medium">{label} <span className="text-muted-foreground">· {w}</span></span>
-                <span className="tabular-nums font-semibold">{v ?? "—"}</span>
-              </div>
-              {reasons[k] && <p className="mt-0.5 text-muted-foreground">{reasons[k]}</p>}
-            </li>
-          ))}
-        </ul>
-        {!c.ai_reasons && <p className="text-muted-foreground">{zh ? "该结果是旧版分析，重新分析后可看到每项评分理由。" : "Older result — re-run to see a reason for each score."}</p>}
-        {canRerun && <Button size="sm" variant="outline" className="h-7 w-full text-xs" onClick={onRerun}><Sparkles className="mr-1 size-3.5" />{zh ? "重新分析" : "Re-analyse"}</Button>}
-      </PopoverContent>
-    </Popover>
-  );
-}
 
 /** Leaving the Offer stages withdraws any open Offer request and clears its Offer next step. */
 async function leaveOfferStage(c: Candidate, stage: string | null | undefined) {
@@ -241,27 +199,9 @@ function RecruitingBody() {
   const { data: ws } = useQuery({ queryKey: ["workspace", "recruiting"], queryFn: fetchRecruitingWorkspace });
   const { data: orgNodes = [] } = useQuery({ queryKey: ["orgNodes"], queryFn: fetchOrgNodes });
   const analyzeFn = useServerFn(analyzeCandidate);
-  const uploadCvFn = useServerFn(uploadCandidateCv);
-  const pickCv = (c: Candidate) => {
-    const inp = document.createElement("input");
-    inp.type = "file"; inp.accept = ".pdf,.docx";
-    inp.onchange = async () => {
-      const file = inp.files?.[0]; if (!file) return;
-      if (file.size > 10 * 1024 * 1024) { toast.error(lang === "zh" ? "文件不能超过 10 MB" : "File must be 10 MB or smaller"); return; }
-      try {
-        const buf = new Uint8Array(await file.arrayBuffer()); let bin = "";
-        for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
-        await uploadCvFn({ data: { id: c.id, base64: btoa(bin) } });
-        toast.success(lang === "zh" ? "简历已上传，可以 AI 分析" : "CV uploaded; ready for AI analysis");
-        await qc.invalidateQueries({ queryKey: ["candidates"] });
-      } catch (e) { toast.error((e as Error).message); }
-    };
-    inp.click();
-  };
   const [aiProvider, setAiProvider] = useState<AiProvider | undefined>(undefined);
   const [aiRun, setAiRun] = useState<{ done: number; total: number; failed: number } | null>(null);
   const aiStop = useRef(false);
-  const [sortByAi, setSortByAi] = useState(false);
   const runAi = async (targets: Candidate[]) => {
     if (!targets.length) return;
     aiStop.current = false;
@@ -406,7 +346,7 @@ function RecruitingBody() {
       const q = query.toLowerCase();
       return [c.name, c.current_company, c.current_title, c.source, c.recruiter, c.stage].some((v) => v?.toLowerCase().includes(q));
     })
-    .sort((a, b) => sortByAi ? (b.ai_score ?? -1) - (a.ai_score ?? -1) : (PRIORITY_RANK[a.priority] ?? 1) - (PRIORITY_RANK[b.priority] ?? 1));
+    .sort((a, b) => (PRIORITY_RANK[a.priority] ?? 1) - (PRIORITY_RANK[b.priority] ?? 1));
   const countFor = (k: FilterKey) => (candidates ?? []).filter((c) => c.role_id === roleId && (FILTERS[k] as readonly string[]).includes(c.outcome)).length;
 
   const quickUpdate = useMutation({
@@ -649,7 +589,6 @@ function RecruitingBody() {
                     <th className="w-8 px-3 py-2">#</th>
                     <th className="px-3 py-2">{t("rec.c.priority")}</th>
                     <th className="px-3 py-2">{t("rec.c.name")}</th>
-                    <th className="px-3 py-2"><button type="button" className={`uppercase ${sortByAi ? "text-brand" : "hover:text-foreground"}`} onClick={() => setSortByAi((v) => !v)} title={lang === "zh" ? "按 AI 分数排序" : "Sort by AI score"}>AI {sortByAi ? "↓" : "↕"}</button></th>
                     <th className="px-3 py-2">{t("rec.c.current")}</th>
                     <th className="px-3 py-2">{t("rec.c.stage")}</th>
                     <th className="px-3 py-2">{t("rec.c.outcome")}</th>
@@ -680,15 +619,6 @@ function RecruitingBody() {
                               <UserCheck className="size-3.5" />
                             </Link>
                           )}
-                        </td>
-                        <td className="px-3 py-1.5">
-                          {c.ai_score != null ? (
-                            <AiScoreDetail c={c} lang={lang} canRerun={canEdit && !aiRun} onRerun={() => void runAi([c])} />
-                          ) : canEdit && !aiRun && (c.source === "TeamTailor" || !!c.cv_text?.trim()) ? (
-                            <button type="button" className="text-muted-foreground hover:text-brand" title={lang === "zh" ? "AI 分析" : "AI analyse"} onClick={() => void runAi([c])}><Sparkles className="size-3.5" /></button>
-                          ) : canEdit && !aiRun ? (
-                            <button type="button" className="text-xs text-muted-foreground underline-offset-2 hover:text-brand hover:underline" title={lang === "zh" ? "上传简历（PDF / .docx）以便 AI 分析" : "Upload CV (PDF/.docx) for AI analysis"} onClick={() => pickCv(c)}>{lang === "zh" ? "传简历" : "CV"}</button>
-                          ) : <span className="text-xs text-muted-foreground">—</span>}
                         </td>
                         <td className="max-w-48 truncate px-3 py-1.5 text-xs text-muted-foreground">
                           {[c.current_company, c.current_title].filter(Boolean).join(" · ") || "—"}
@@ -1007,8 +937,6 @@ function CandidateDialog({
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-3">
           {field("name", t("rec.c.name"))}
-          {field("email", t("rec.f.email"), "email")}
-          {field("phone", t("rec.f.phone"))}
           {field("current_company", t("rec.f.company"))}
           {field("current_title", t("rec.f.jobTitle"))}
           {field("location", t("rec.f.location"))}
@@ -1037,7 +965,6 @@ function CandidateDialog({
             </Select>
           </div>
           {field("recruiter", t("rec.c.recruiter"))}
-          {field("rating", t("rec.f.rating"), "number")}
           <div className="space-y-1">
             <Label className="text-xs">{t("rec.c.stage")}</Label>
             <Select value={f.stage} onValueChange={(v) => setF({ ...f, stage: v })} disabled={!canEdit}>
