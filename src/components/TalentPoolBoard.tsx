@@ -21,6 +21,7 @@ import { QS_EDITION, talentHighlights } from "@/lib/talent-highlights";
 import { TalentExport } from "@/components/TalentExport";
 import { Checkbox } from "@/components/ui/checkbox";
 import { matchesTalentSearch, talentSearchTerms } from "@/lib/talent-search";
+import { TalentProfileLinks } from "@/components/TalentProfileLinks";
 
 const PAGE = 20;
 const scoreTone = (s: number | null) =>
@@ -75,7 +76,7 @@ export function TalentPoolBoard({ readOnly = false }: { readOnly?: boolean }) {
         if (file.size > 10 * 1024 * 1024) throw new Error("> 10 MB");
         const buf = new Uint8Array(await file.arrayBuffer());
         let bin = ""; for (let j = 0; j < buf.length; j += 0x8000) bin += String.fromCharCode(...buf.subarray(j, j + 0x8000));
-        const { id } = await save({ data: { name: "", cv_base64: btoa(bin), ...(targetCat ? { category: targetCat } : {}), ...(aiProvider ? { provider: aiProvider } : {}) } });
+        const { id } = await save({ data: { name: "", cv_base64: btoa(bin), cv_filename: file.name, ...(targetCat ? { category: targetCat } : {}), ...(aiProvider ? { provider: aiProvider } : {}) } });
         await analyze({ data: { id, lang, provider: aiProvider } }).catch(() => undefined);
       } catch { failed.push(file.name); }
       setUploads({ done: i + 1, total: list.length, failed });
@@ -355,9 +356,7 @@ export function TalentPoolBoard({ readOnly = false }: { readOnly?: boolean }) {
               {isOpen && (
                 <div className="grid gap-4 border-t border-border/60 p-4 md:grid-cols-[1fr_1.3fr]">
                   <div className="space-y-2 text-sm">
-                    <div className="flex flex-wrap gap-2 text-xs">
-                      {t.cv_url && <a className="inline-flex items-center gap-1 text-brand hover:underline" href={t.cv_url} target="_blank" rel="noreferrer"><ExternalLink className="h-3 w-3" />CV</a>}
-                    </div>
+                    <TalentProfileLinks key={`${t.id}-${t.cv_file_name}`} talent={t} />
                     <div className="space-y-1">
                       <h4 className="text-xs font-semibold">{l("TeamTailor 实际投递岗位", "TeamTailor applied positions")}</h4>
                       {t.teamtailor_applied_jobs.length > 0 ? <ul className="space-y-1">{t.teamtailor_applied_jobs.map((title) => <li key={title} className="break-words text-xs text-brand">{title}</li>)}</ul> : <p className="text-xs text-muted-foreground">{l("暂无同步的投递岗位记录", "No synced application records")}</p>}
@@ -547,6 +546,7 @@ function TalentDialog({ talent, onClose, onSaved }: { talent: TalentRow | null; 
   const [f, setF] = useState({
     name: talent?.name ?? "", email: talent?.email ?? "", phone: talent?.phone ?? "", location: talent?.location ?? "",
     linkedin_url: talent?.linkedin_url ?? "", cv_url: talent?.cv_url ?? "", headline: talent?.headline ?? "",
+    personal_website_url: talent?.personal_website_url ?? "", google_scholar_url: talent?.google_scholar_url ?? "",
     current_company: talent?.current_company ?? "", notes: talent?.notes ?? "", category: talent?.category ?? "", tags: (talent?.tags ?? []).join(", "), cv_text: "",
   });
   const [contracted, setContracted] = useState<boolean>(talent?.contracted ?? false);
@@ -567,7 +567,7 @@ function TalentDialog({ talent, onClose, onSaved }: { talent: TalentRow | null; 
         for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
         base64 = btoa(bin);
       }
-      await save({ data: { ...(talent ? { id: talent.id } : {}), ...rest, contracted, tags: tags.split(",").map((s) => s.trim()).filter(Boolean), ...(cv_text.trim() ? { cv_text } : {}), ...(base64 ? { cv_base64: base64 } : {}), ...(provider ? { provider } : {}) } });
+      await save({ data: { ...(talent ? { id: talent.id } : {}), ...rest, contracted, tags: tags.split(",").map((s) => s.trim()).filter(Boolean), ...(cv_text.trim() ? { cv_text } : {}), ...(base64 && file ? { cv_base64: base64, cv_filename: file.name } : {}), ...(provider ? { provider } : {}) } });
       toast.success(talent ? l("已保存", "Saved") : l("已添加到人才库", "Added to talent pool"));
       onSaved();
       onClose();
@@ -585,6 +585,8 @@ function TalentDialog({ talent, onClose, onSaved }: { talent: TalentRow | null; 
           <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-[var(--color-brand)]" checked={contracted} onChange={(e) => setContracted(e.target.checked)} />{l("已联系", "Contacted")}</label>
           <div><Label>{l("地点", "Location")}</Label><Input value={f.location} onChange={set("location")} /></div>
           <div><Label>LinkedIn</Label><Input value={f.linkedin_url} onChange={set("linkedin_url")} /></div>
+          <div><Label htmlFor="talent-website">{l("个人网站", "Personal website")}</Label><Input id="talent-website" type="url" placeholder="https://" value={f.personal_website_url} onChange={set("personal_website_url")} /></div>
+          <div><Label htmlFor="talent-scholar">Google Scholar</Label><Input id="talent-scholar" type="url" placeholder="https://scholar.google.com/" value={f.google_scholar_url} onChange={set("google_scholar_url")} /></div>
           <div className="sm:col-span-2"><Label>{l("CV 链接", "CV link")}</Label><Input value={f.cv_url} onChange={set("cv_url")} /></div>
           <div className="sm:col-span-2"><Label>{l("分类", "Category")}</Label><Input list="talent-cats" value={f.category} onChange={set("category")} placeholder={l("例如：博士候选、资深工程师", "e.g. PhD pipeline, Senior engineers")} /></div>
           <div className="sm:col-span-2"><Label>{l("标签（逗号分隔）", "Tags (comma separated)")}</Label><Input value={f.tags} onChange={set("tags")} /></div>

@@ -27,6 +27,9 @@ export type TalentRow = {
   location: string | null;
   linkedin_url: string | null;
   cv_url: string | null;
+  cv_file_name?: string | null;
+  personal_website_url?: string | null;
+  google_scholar_url?: string | null;
   headline: string | null;
   notes: string | null;
   category: string | null;

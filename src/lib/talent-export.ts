@@ -27,9 +27,8 @@ export function talentExportRows(talents: TalentRow[], fields: TalentExportField
     const values: Record<TalentExportField, string> = {
       name: talent.name || "", title: talent.current_title || "",
       company: talent.current_company || "", area: talent.tech_area || "",
-      // These facts are not currently collected. Never infer team from employer,
-      // websites from names, or willingness to join from the contact flag.
-      team: "", scholar: "", websites: "", openness: "",
+      // Never infer team from employer or willingness to join from contact status.
+      team: "", scholar: talent.google_scholar_url || "", websites: talent.personal_website_url || "", openness: "",
       skills: [...new Set([talent.tech_area, ...(talent.tech_areas_secondary ?? [])].filter((area): area is string => Boolean(area)))].join("; "),
       contacted: talent.contracted ? (lang === "zh" ? "已联系" : "Contacted") : (lang === "zh" ? "未联系" : "Not contacted"),
       secondary: (talent.tech_areas_secondary ?? []).join("; "), education: (talent.education ?? []).join("; "),

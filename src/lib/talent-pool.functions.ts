@@ -3,11 +3,12 @@ import { z } from "zod";
 import { admin, requireUser, type AppUser } from "./auth.server";
 import { TECH_AREA_CATALOG_KEY, parseAreas, pickArea } from "./talent-map";
 import { talentNameInput, verifiedCvName, verifiedCvLocation } from "./talent-intake";
+import { originalCvMetadata, profileUrlInput } from "./talent-links";
 import { verifiedResearchAreas, isManualMapTalent } from "./research-areas";
 import { talentSyncLookup, sanitizeMatches, clampScore, type TalentRow, type TalentRoleMatch, type TalentDirection, type TalentBreakdown } from "./talent-pool";
 
 const POOL_ROLES = ["owner", "hr", "recruiter"] as const;
-const COLS = "id,name,email,phone,location,linkedin_url,cv_url,cv_text,headline,notes,category,tags,source,teamtailor_candidate_id,teamtailor_applied_jobs,current_company,current_title,education,previous_roles,previous_companies,tech_area,tech_areas_secondary,contracted,ai_score,ai_summary,ai_directions,ai_breakdown,ai_role_matches,ai_analyzed_at,archived,created_at";
+const COLS = "id,name,email,phone,location,linkedin_url,personal_website_url,google_scholar_url,cv_url,cv_file_name,cv_text,headline,notes,category,tags,source,teamtailor_candidate_id,teamtailor_applied_jobs,current_company,current_title,education,previous_roles,previous_companies,tech_area,tech_areas_secondary,contracted,ai_score,ai_summary,ai_directions,ai_breakdown,ai_role_matches,ai_analyzed_at,archived,created_at";
 
 type Db = Awaited<ReturnType<typeof admin>>;
 
@@ -15,6 +16,18 @@ function toRow(r: Record<string, unknown>): TalentRow {
   const { cv_text, ...rest } = r;
   return { ...(rest as unknown as TalentRow), has_cv_text: typeof cv_text === "string" && cv_text.trim().length > 0 };
 }
+
+export const getTalentOriginalCv = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => {
+    await requireUser([...POOL_ROLES, "manager"]);
+    const db = await admin();
+    const { data: row, error } = await db.from("talent_pool").select("cv_file_base64,cv_file_name").eq("id", data.id).single();
+    if (error) throw new Error(error.message);
+    if (!row?.cv_file_base64) throw new Error("未保存原始简历，请补充链接或重新上传 / Original CV unavailable; add a link or re-upload");
+    const bytes = Uint8Array.from(atob(row.cv_file_base64), (c) => c.charCodeAt(0));
+    return { base64: row.cv_file_base64, ...originalCvMetadata(bytes, row.cv_file_name ?? undefined) };
+  });
 
 /** Open recruiting positions the user may see (scoped HR/Recruiter only get their Labs + shared). */
 async function openRoles(db: Db, user: AppUser) {
@@ -173,6 +186,9 @@ const talentInput = z.object({
   id: z.string().uuid().optional(),
   name: talentNameInput,
   cv_base64: z.string().min(10).max(14_000_000).optional(),
+  cv_filename: z.string().trim().max(255).optional(),
+  personal_website_url: profileUrlInput,
+  google_scholar_url: profileUrlInput,
   provider: z.enum(["openai", "huawei"]).optional(),
   email: z.string().trim().max(200).nullable().optional(),
   phone: z.string().trim().max(80).nullable().optional(),
@@ -194,7 +210,8 @@ export const saveTalent = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const user = await requireUser([...POOL_ROLES]);
     const db = await admin();
-    const { id, cv_base64, provider, ...fields } = data;
+    const { id, cv_base64, cv_filename, provider, ...fields } = data;
+    const original: Record<string, unknown> = {};
     // Read and validate the CV before creating a row so a failed upload leaves no partial talent.
     if (cv_base64) {
       const { cvToText } = await import("./pdf-text.server");
@@ -203,6 +220,8 @@ export const saveTalent = createServerFn({ method: "POST" })
       const read = await cvToText(bin);
       if (!read.text) throw new Error("无法读取简历，请上传带文字的 PDF / Word (.docx)，或粘贴简历文字。 / No readable CV text; upload a text PDF/.docx or paste CV text.");
       fields.cv_text = read.text;
+      original["cv_file_base64"] = cv_base64;
+      original["cv_file_name"] = originalCvMetadata(bin, cv_filename).filename;
     }
     if (!fields.name && fields.cv_text?.trim()) {
       const { generateStructured } = await import("./ai-gateway.server");
@@ -215,7 +234,7 @@ export const saveTalent = createServerFn({ method: "POST" })
       });
       fields.name = verifiedCvName(out.name, fields.cv_text);
     }
-    const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+    const patch: Record<string, unknown> = { ...original, updated_at: new Date().toISOString() };
     for (const [k, v] of Object.entries(fields)) if (v !== undefined) patch[k] = typeof v === "string" && !v.trim() && k !== "name" ? null : v;
     if (id) {
       const { error } = await db.from("talent_pool").update(patch as never).eq("id", id);

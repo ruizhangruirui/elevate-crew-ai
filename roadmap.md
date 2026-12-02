@@ -1,3 +1,6 @@
+- [x] Add editable personal website / Google Scholar links and original CV access on expanded Talent Pool cards; preserve originals on future uploads and export saved website links to Excel.
+- [x] Validate link safety, original PDF/DOCX metadata and Excel with 15 passing tests; confirm all four database columns exist.
+- [ ] Verify original CV upload/download and profile link save/readback through the real Talent Pool (blocked: app-owned session unavailable; page redirects to /auth without runtime errors).
 - [x] Add combined Talent Pool keyword search with AND matching across profile fields, comma/space separators and quoted phrases.
 - [x] Validate combined keyword search and Excel regressions: 13 tests passed; preview build OK.
 - [ ] Verify combined search in the signed-in Talent Pool (blocked: app-owned login unavailable; actual page redirects to /auth).
