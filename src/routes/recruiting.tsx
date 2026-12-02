@@ -36,6 +36,7 @@ import { formatDate } from "@/lib/dates";
 import { normalizedCandidate, recruitingStageOptions, OFFER_STAGES } from "@/lib/offer-workflow";
 import { startOffer, getOffer, mutateOffer } from "@/lib/offer-workflow.functions";
 import { OfferApprovalDialog } from "@/components/OfferApprovalBoard";
+import { CandidateAiResult } from "@/components/CandidateAiResult";
 
 /** Leaving the Offer stages withdraws any open Offer request and clears its Offer next step. */
 async function leaveOfferStage(c: Candidate, stage: string | null | undefined) {
@@ -202,6 +203,7 @@ function RecruitingBody() {
   const [aiProvider, setAiProvider] = useState<AiProvider | undefined>(undefined);
   const [aiRun, setAiRun] = useState<{ done: number; total: number; failed: number } | null>(null);
   const aiStop = useRef(false);
+  const [sortByAi, setSortByAi] = useState(false);
   const runAi = async (targets: Candidate[]) => {
     if (!targets.length) return;
     aiStop.current = false;
@@ -346,7 +348,7 @@ function RecruitingBody() {
       const q = query.toLowerCase();
       return [c.name, c.current_company, c.current_title, c.source, c.recruiter, c.stage].some((v) => v?.toLowerCase().includes(q));
     })
-    .sort((a, b) => (PRIORITY_RANK[a.priority] ?? 1) - (PRIORITY_RANK[b.priority] ?? 1));
+    .sort((a, b) => sortByAi ? (b.ai_score ?? -1) - (a.ai_score ?? -1) : (PRIORITY_RANK[a.priority] ?? 1) - (PRIORITY_RANK[b.priority] ?? 1));
   const countFor = (k: FilterKey) => (candidates ?? []).filter((c) => c.role_id === roleId && (FILTERS[k] as readonly string[]).includes(c.outcome)).length;
 
   const quickUpdate = useMutation({
@@ -589,6 +591,7 @@ function RecruitingBody() {
                     <th className="w-8 px-3 py-2">#</th>
                     <th className="px-3 py-2">{t("rec.c.priority")}</th>
                     <th className="px-3 py-2">{t("rec.c.name")}</th>
+                    <th className="px-3 py-2 whitespace-nowrap"><Button variant="ghost" size="sm" className={`h-7 px-0 text-xs ${sortByAi ? "text-brand" : "text-muted-foreground"}`} onClick={() => setSortByAi((v) => !v)} title={lang === "zh" ? "按 AI 分数排序" : "Sort by AI score"}>{lang === "zh" ? "AI 分析" : "AI analysis"} {sortByAi ? "↓" : "↕"}</Button></th>
                     <th className="px-3 py-2">{t("rec.c.current")}</th>
                     <th className="px-3 py-2">{t("rec.c.stage")}</th>
                     <th className="px-3 py-2">{t("rec.c.outcome")}</th>
@@ -619,6 +622,11 @@ function RecruitingBody() {
                               <UserCheck className="size-3.5" />
                             </Link>
                           )}
+                        </td>
+                        <td className="px-3 py-1.5">
+                          {c.ai_score != null ? <CandidateAiResult candidate={c} lang={lang} {...(canEdit && !aiRun ? { onRerun: () => void runAi([c]) } : {})} />
+                            : canEdit && !aiRun && (c.source === "TeamTailor" || !!c.cv_text?.trim()) ? <Button variant="ghost" size="sm" className="h-8 px-2 text-muted-foreground" title={lang === "zh" ? "AI 分析" : "AI analyse"} aria-label={`${lang === "zh" ? "AI 分析" : "AI analyse"}: ${c.name}`} onClick={() => void runAi([c])}><Sparkles className="size-4" /></Button>
+                            : canEdit && !aiRun ? <Button variant="link" size="sm" className="h-8 px-0 text-xs" onClick={() => setEditing(c)}>{lang === "zh" ? "上传简历" : "Upload CV"}</Button> : <span className="text-muted-foreground">—</span>}
                         </td>
                         <td className="max-w-48 truncate px-3 py-1.5 text-xs text-muted-foreground">
                           {[c.current_company, c.current_title].filter(Boolean).join(" · ") || "—"}
@@ -684,7 +692,7 @@ function RecruitingBody() {
                   })}
                   {rows.length === 0 && (
                     <tr>
-                      <td colSpan={12} className="px-6 py-12 text-center text-sm text-muted-foreground">{t("rec.empty")}</td>
+                      <td colSpan={13} className="px-6 py-12 text-center text-sm text-muted-foreground">{t("rec.empty")}</td>
                     </tr>
                   )}
                 </tbody>
@@ -1009,6 +1017,7 @@ function CandidateDialog({
           </div>
         </div>
 
+        {candidate?.ai_score != null && <section className="border-t border-border/50 pt-4"><CandidateAiResult candidate={candidate} lang={lang} expanded /></section>}
         {candidate && (
           <div className="mt-2 space-y-3 border-t border-border/50 pt-4">
             <h3 className="text-sm font-semibold">{t("rec.history")}</h3>

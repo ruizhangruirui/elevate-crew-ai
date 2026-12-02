@@ -1,3 +1,5 @@
+- [x] Restore Recruiting candidate AI analysis column, saved scores, score sorting and detail access in both list and candidate dialog; phone/email and manual ratings remain hidden. Both stored cloud results remain intact; nine recruiting tests and isolated desktop/mobile score-detail checks passed.
+- [ ] Verify restored AI scores through the real signed-in Recruiting list (blocked: app-owned session unavailable; actual page redirects to /auth).
 - [x] Share original-file persistence across Talent Pool create/bulk/replacement uploads; expose CV links in list, edit and map details, with explicit re-upload access for originals absent from legacy records. PDF/DOCX byte-preservation and related regressions: 19 tests passed.
 - [x] Add editable personal website / Google Scholar links and original CV access on expanded Talent Pool cards; preserve originals on future uploads and export saved website links to Excel.
 - [x] Validate link safety, original PDF/DOCX metadata and Excel with 15 passing tests; confirm all four database columns exist.
