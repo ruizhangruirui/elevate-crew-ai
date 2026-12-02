@@ -356,7 +356,7 @@ export function TalentPoolBoard({ readOnly = false }: { readOnly?: boolean }) {
               {isOpen && (
                 <div className="grid gap-4 border-t border-border/60 p-4 md:grid-cols-[1fr_1.3fr]">
                   <div className="space-y-2 text-sm">
-                    <TalentProfileLinks key={`${t.id}-${t.cv_file_name}`} talent={t} />
+                    <TalentProfileLinks key={`${t.id}-${t.cv_file_name}`} talent={t} {...(!readOnly ? { onUpload: () => setEditing(t) } : {})} />
                     <div className="space-y-1">
                       <h4 className="text-xs font-semibold">{l("TeamTailor 实际投递岗位", "TeamTailor applied positions")}</h4>
                       {t.teamtailor_applied_jobs.length > 0 ? <ul className="space-y-1">{t.teamtailor_applied_jobs.map((title) => <li key={title} className="break-words text-xs text-brand">{title}</li>)}</ul> : <p className="text-xs text-muted-foreground">{l("暂无同步的投递岗位记录", "No synced application records")}</p>}
@@ -592,6 +592,7 @@ function TalentDialog({ talent, onClose, onSaved }: { talent: TalentRow | null; 
           <div className="sm:col-span-2"><Label>{l("标签（逗号分隔）", "Tags (comma separated)")}</Label><Input value={f.tags} onChange={set("tags")} /></div>
           <div className="sm:col-span-2"><Label>{l("备注", "Notes")}</Label><Textarea rows={3} value={f.notes} onChange={set("notes")} /></div>
           <div className="sm:col-span-2">
+            {talent && <TalentProfileLinks talent={talent} />}
             <Label className="flex items-center gap-1"><FileUp className="h-4 w-4" />{l("上传简历（PDF / Word）", "Upload CV (PDF / Word)")}</Label>
             <Input type="file" accept="application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
           </div>

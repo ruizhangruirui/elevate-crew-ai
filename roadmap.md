@@ -1,3 +1,4 @@
+- [x] Share original-file persistence across Talent Pool create/bulk/replacement uploads; expose CV links in list, edit and map details, with explicit re-upload access for originals absent from legacy records. PDF/DOCX byte-preservation and related regressions: 19 tests passed.
 - [x] Add editable personal website / Google Scholar links and original CV access on expanded Talent Pool cards; preserve originals on future uploads and export saved website links to Excel.
 - [x] Validate link safety, original PDF/DOCX metadata and Excel with 15 passing tests; confirm all four database columns exist.
 - [ ] Verify original CV upload/download and profile link save/readback through the real Talent Pool (blocked: app-owned session unavailable; page redirects to /auth without runtime errors).

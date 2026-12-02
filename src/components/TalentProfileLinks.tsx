@@ -8,7 +8,7 @@ import { getTalentOriginalCv } from "@/lib/talent-pool.functions";
 import { safeProfileUrl } from "@/lib/talent-links";
 import type { TalentRow } from "@/lib/talent-pool";
 
-export function TalentProfileLinks({ talent }: { talent: TalentRow }) {
+export function TalentProfileLinks({ talent, onUpload }: { talent: TalentRow; onUpload?: () => void }) {
   const { lang } = useI18n();
   const l = (zh: string, en: string) => lang === "zh" ? zh : en;
   const getCv = useServerFn(getTalentOriginalCv);
@@ -29,11 +29,16 @@ export function TalentProfileLinks({ talent }: { talent: TalentRow }) {
     { label: l("个人网站", "Personal website"), url: safeProfileUrl(talent.personal_website_url) },
     { label: "Google Scholar", url: safeProfileUrl(talent.google_scholar_url) },
   ].filter((link) => link.url);
-  if (!links.length && !talent.cv_file_name) return null;
+  const missingOriginal = talent.source === "Manual" && !talent.cv_file_name && !safeProfileUrl(talent.cv_url);
+  if (!links.length && !talent.cv_file_name && !missingOriginal) return null;
   return <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+    {missingOriginal && (onUpload
+      ? <Button size="sm" variant="ghost" className="px-0 text-brand" onClick={onUpload}><FileText className="mr-1.5 h-4 w-4" />{l("补传原始简历", "Upload original CV")}</Button>
+      : <span className="text-muted-foreground">{l("原始简历未保存", "Original CV not saved")}</span>)}
     {talent.cv_file_name && (file
       ? <a href={file.url} download={file.name} className="inline-flex items-center gap-1.5 font-medium text-brand hover:underline"><FileText className="h-4 w-4" />{l("下载原始简历", "Download original CV")}</a>
       : <Button size="sm" variant="ghost" className="px-0 text-brand" disabled={busy} onClick={prepare}><FileText className="mr-1.5 h-4 w-4" />{busy ? l("加载中…", "Loading…") : l("原始简历", "Original CV")}</Button>)}
+    {file && <a href={file.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-medium text-brand hover:underline"><ExternalLink className="h-4 w-4" />{l("打开原始简历", "Open original CV")}</a>}
     {links.map((link) => <a key={link.label} href={link.url ?? undefined} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-medium text-brand hover:underline"><ExternalLink className="h-4 w-4 shrink-0" />{link.label}</a>)}
   </div>;
 }

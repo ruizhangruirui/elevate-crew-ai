@@ -3,6 +3,7 @@ import { deepStrictEqual, strictEqual } from "node:assert/strict";
 import { zipSync, strToU8 } from "fflate";
 import { cvToText, pdfToText } from "./pdf-text.server";
 import { originalCvMetadata } from "./talent-links";
+import { talentCvUpload } from "./talent-cv.server";
 
 const CV = "Rui Test, Research Engineer, London. Education: Computer Science. Experience: artificial intelligence, infrastructure, inference and machine learning. ".repeat(5);
 
@@ -35,6 +36,16 @@ it("PDF extraction leaves original bytes intact for subsequent upload validation
   strictEqual(Boolean(read.text?.includes("Rui Test")), true);
   deepStrictEqual(bytes, original);
   deepStrictEqual(originalCvMetadata(bytes, "Rui.pdf"), { filename: "Rui.pdf", contentType: "application/pdf" });
+});
+
+it("Talent Pool PDF upload persists the original file and filename for download", async () => {
+  const bytes = pdfFixture();
+  const base64 = Buffer.from(bytes).toString("base64");
+  const saved = await talentCvUpload(base64, "Rui Test.pdf");
+  strictEqual(saved.cv_file_name, "Rui Test.pdf");
+  strictEqual(saved.cv_file_base64, base64);
+  strictEqual(saved.cv_text.includes("Rui Test"), true);
+  deepStrictEqual(new Uint8Array(Buffer.from(saved.cv_file_base64, "base64")), bytes);
 });
 
 it("the shared PDF reader can read the same original twice", async () => {

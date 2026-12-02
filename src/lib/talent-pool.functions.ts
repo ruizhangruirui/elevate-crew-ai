@@ -214,14 +214,11 @@ export const saveTalent = createServerFn({ method: "POST" })
     const original: Record<string, unknown> = {};
     // Read and validate the CV before creating a row so a failed upload leaves no partial talent.
     if (cv_base64) {
-      const { cvToText } = await import("./pdf-text.server");
-      const bin = Uint8Array.from(atob(cv_base64), (c) => c.charCodeAt(0));
-      if (bin.byteLength > 10 * 1024 * 1024) throw new Error("简历不能超过 10 MB / CV must be 10 MB or smaller.");
-      const read = await cvToText(bin);
-      if (!read.text) throw new Error("无法读取简历，请上传带文字的 PDF / Word (.docx)，或粘贴简历文字。 / No readable CV text; upload a text PDF/.docx or paste CV text.");
-      fields.cv_text = read.text;
-      original["cv_file_base64"] = cv_base64;
-      original["cv_file_name"] = originalCvMetadata(bin, cv_filename).filename;
+      const { talentCvUpload } = await import("./talent-cv.server");
+      const uploaded = await talentCvUpload(cv_base64, cv_filename);
+      fields.cv_text = uploaded.cv_text;
+      original["cv_file_base64"] = uploaded.cv_file_base64;
+      original["cv_file_name"] = uploaded.cv_file_name;
     }
     if (!fields.name && fields.cv_text?.trim()) {
       const { generateStructured } = await import("./ai-gateway.server");
@@ -251,20 +248,17 @@ export const saveTalent = createServerFn({ method: "POST" })
     return { id: (row as { id: string }).id };
   });
 
-/** PDF CV upload → extracted text stored for AI analysis (file itself is not kept). */
+/** Replace a CV while preserving its original file alongside the extracted text. */
 export const uploadTalentCv = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ id: z.string().uuid(), base64: z.string().min(10).max(14_000_000) }).parse(d))
+  .inputValidator((d) => z.object({ id: z.string().uuid(), base64: z.string().min(10).max(14_000_000), filename: z.string().trim().max(255).optional() }).parse(d))
   .handler(async ({ data }) => {
     await requireUser([...POOL_ROLES]);
-    const { cvToText } = await import("./pdf-text.server");
-    const bin = Uint8Array.from(atob(data.base64), (c) => c.charCodeAt(0));
-    const read = await cvToText(bin);
-    if (read.text === null) throw new Error(read.reason === "unsupported_format" ? "Unsupported file: upload a PDF or Word (.docx) CV." : "No readable text in this CV (likely a scanned image). Paste the CV text instead.");
-    const text = read.text;
+    const { talentCvUpload } = await import("./talent-cv.server");
+    const uploaded = await talentCvUpload(data.base64, data.filename);
     const db = await admin();
-    const { error } = await db.from("talent_pool").update({ cv_text: text, updated_at: new Date().toISOString() } as never).eq("id", data.id);
+    const { error } = await db.from("talent_pool").update({ ...uploaded, updated_at: new Date().toISOString() } as never).eq("id", data.id);
     if (error) throw new Error(error.message);
-    return { chars: text.length };
+    return { chars: uploaded.cv_text.length };
   });
 
 /** Assign one category to many talents at once (empty = clear). */

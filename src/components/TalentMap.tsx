@@ -19,6 +19,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { TalentExport } from "@/components/TalentExport";
 import { TalentMapReport } from "@/components/TalentMapReport";
 import { MapCompanyName } from "@/components/MapCompanyName";
+import { TalentProfileLinks } from "@/components/TalentProfileLinks";
 
 export function TalentMap({ talents, areas, canEdit, canAnalyze = false, selected = new Set<string>(), onToggle, onSelectMany, onClearSelection, onChanged }: { talents: TalentRow[]; areas: string[]; canEdit: boolean; canAnalyze?: boolean; selected?: Set<string>; onToggle?: (id: string) => void; onSelectMany?: (ids: string[]) => void; onClearSelection?: () => void; onChanged: () => void }) {
   const { lang } = useI18n();
@@ -131,6 +132,7 @@ export function TalentMap({ talents, areas, canEdit, canAnalyze = false, selecte
       {person && <Dialog open onOpenChange={(o) => !o && setPerson(null)}><DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-xl">
         <DialogHeader><DialogTitle className="text-xl font-semibold leading-7">{person.name || l("待识别姓名", "Name pending")}</DialogTitle></DialogHeader>
         <p className="break-words text-sm leading-6 text-muted-foreground">{[normalizeCompany(person.current_company), person.current_title || person.headline].filter(Boolean).join(" · ")}</p>
+        <TalentProfileLinks key={`${person.id}-${person.cv_file_name}`} talent={person} />
         <div className="space-y-4">
           <div><h4 className="mb-1 text-sm font-semibold text-foreground">{l("技术方向", "Technical expertise")}</h4><p className="break-words text-sm leading-6">{[person.tech_area, ...(person.tech_areas_secondary ?? [])].filter(Boolean).join(" · ") || "—"}</p></div>
           {!!person.education?.length && <div><h4 className="mb-1 text-sm font-semibold text-foreground">{l("教育背景", "Education")}</h4><p className="break-words text-sm leading-6">{person.education.join(" · ")}</p></div>}
