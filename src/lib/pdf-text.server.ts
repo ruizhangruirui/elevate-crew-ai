@@ -2,7 +2,9 @@
 export async function pdfToText(bytes: Uint8Array): Promise<string | null> {
   try {
     const { extractText, getDocumentProxy } = await import("unpdf");
-    const pdf = await getDocumentProxy(bytes);
+    // PDF.js transfers its input buffer to its worker. Keep the caller's
+    // original bytes intact for format validation and original-file storage.
+    const pdf = await getDocumentProxy(bytes.slice());
     const { text } = await extractText(pdf, { mergePages: true });
     const clean = String(text).replace(/\s+\n/g, "\n").trim();
     return clean ? clean.slice(0, 40000) : null;
