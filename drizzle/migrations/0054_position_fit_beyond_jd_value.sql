@@ -1,0 +1,2 @@
+ALTER TABLE public.person_role_fit ADD COLUMN IF NOT EXISTS beyond_jd_contributions jsonb NOT NULL DEFAULT '[]'::jsonb;
+COMMENT ON COLUMN public.person_role_fit.beyond_jd_contributions IS 'Evidence-backed contributions exceeding or beyond the JD, separately assessed from role fit; legacy results require re-analysis.';

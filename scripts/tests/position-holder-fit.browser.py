@@ -30,7 +30,7 @@ async def main():
      spec=decode(json.loads(req.post_data)['t'])['data']
      if 'table' not in spec:
       requests.append(spec)
-      result=[dict(person_id='holder',person_name='Position Holder',fit_score=80,summary='Recorded project evidence supports the position.',strengths=['Project delivery'],gaps=['Further evidence needed'],recommendation='Review project evidence.')]
+      result=[dict(person_id='holder',person_name='Position Holder',fit_score=80,summary='Recorded project evidence supports the position.',strengths=['Project delivery'],gaps=['Further evidence needed'],recommendation='Review project evidence.',beyond_jd_contributions=[dict(contribution='Built shared evaluation tooling beyond research duties.',value='Supports cross-team evaluation.',evidence_id='capability:0',evidence_quote='Built a shared evaluation tool for three teams.',source='capability',date=None)])]
       tables['person_role_fit'].append({**result[0],'role_id':spec['roleId']})
      else:
       rows=tables.get(spec['table'],[])
@@ -56,6 +56,13 @@ async def main():
      await expect(button).to_be_enabled()
      await button.click()
      await expect(dialog.locator('.card-glass').filter(has=page.get_by_text('Position Holder',exact=True)).get_by_text('Recorded project evidence supports the position.',exact=True)).to_be_visible()
+     fit=dialog.locator('.card-glass').filter(has=page.get_by_role('heading',name='Beyond-JD Contributions',exact=True))
+     await expect(fit.get_by_role('heading',name='Beyond-JD Contributions',exact=True)).to_be_visible()
+     await expect(fit.get_by_text('Built shared evaluation tooling beyond research duties.',exact=True)).to_be_visible()
+     await expect(fit.get_by_text('Fit 80%',exact=True)).to_be_visible()
+     await fit.get_by_text('View evidence',exact=True).click()
+     await expect(fit.get_by_text('Built a shared evaluation tool for three teams.',exact=True)).to_be_visible()
+     await fit.screenshot(path=str(OUT/f'beyond-jd-{width}.png'))
      assert len(requests)==1 and requests[0]['roleId']==role['id'] and 'personId' not in requests[0]
      await expect(dialog.get_by_text('Other Person',exact=True)).to_have_count(0)
      await expect(dialog.get_by_text('Other person historical assessment.',exact=True)).to_have_count(0)
@@ -64,7 +71,7 @@ async def main():
      await page.get_by_role('button',name='View role profile',exact=True).click()
      await expect(dialog).to_be_visible()
      await dialog.get_by_text('AI-Assisted Assessment',exact=True).click()
-     fit=dialog.locator('.card-glass').filter(has=page.get_by_text('Position Holder',exact=True))
+     fit=dialog.locator('.card-glass').filter(has=page.get_by_role('heading',name='Beyond-JD Contributions',exact=True))
      await expect(fit.get_by_text('Recorded project evidence supports the position.',exact=True)).to_be_visible()
      await page.reload(wait_until='domcontentloaded')
      await expect(page.get_by_text('Senior AI Research Scientist',exact=True)).to_be_visible()
@@ -73,6 +80,8 @@ async def main():
      await dialog.get_by_text('AI-Assisted Assessment',exact=True).click()
      await expect(fit.get_by_text('Recorded project evidence supports the position.',exact=True)).to_be_visible()
      assert len(requests)==1,'reload must restore saved results without another AI request'
+     await expect(fit.get_by_text('Supports cross-team evaluation.',exact=True)).to_be_visible()
+     await expect(fit.get_by_text('Fit 80%',exact=True)).to_be_visible()
      state['fail_reads']=True
      await page.reload(wait_until='domcontentloaded')
      await expect(page.get_by_text('Senior AI Research Scientist',exact=True)).to_be_visible()

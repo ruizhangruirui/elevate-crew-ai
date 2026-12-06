@@ -155,7 +155,7 @@ function RoleDetailContent({
     enabled: open && !!role && !!user && user.role !== "recruiter",
     queryFn: async (): Promise<SavedRoleFit[]> => {
       const { data, error } = await supabase.from("person_role_fit")
-        .select("person_id,role_id,fit_score,summary,strengths,gaps,recommendation")
+        .select("person_id,role_id,fit_score,summary,strengths,gaps,recommendation,beyond_jd_contributions")
         .eq("role_id", role!.id);
       if (error) throw new Error(error.message);
       return data ?? [];
@@ -613,6 +613,21 @@ function RoleDetailContent({
                     <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
                       {t("sheet.role.developmentSuggestion").replace("{text}", f.recommendation)}
                     </p>
+                    {!!f.beyond_jd_contributions?.length && <section className="mt-4 border-t border-border/60 pt-3">
+                      <h4 className="text-sm font-semibold">{lang === "zh" ? "超出 JD 的贡献" : "Beyond-JD Contributions"}</h4>
+                      <ul className="mt-3 space-y-3">
+                        {f.beyond_jd_contributions.map((item, index) => <li key={index} className="min-w-0 border-l-2 border-brand/30 pl-3">
+                          <p className="break-words text-sm font-medium">{item.contribution}</p>
+                          <p className="mt-1 break-words text-sm leading-relaxed text-foreground/80">{item.value}</p>
+                          <details className="mt-2 text-xs text-muted-foreground">
+                            <summary className="cursor-pointer">{lang === "zh" ? "查看依据" : "View evidence"}</summary>
+                            <p className="mt-2">{{ capability: lang === "zh" ? "能力证据" : "Capability evidence", performance: lang === "zh" ? "绩效记录" : "Performance record", achievement: lang === "zh" ? "个人成果" : "Personal achievement", team_achievement: lang === "zh" ? "团队成果 · 参与记录" : "Team achievement · recorded participation" }[item.source]}{item.date ? ` · ${item.date}` : ""}</p>
+                            <blockquote className="mt-1 whitespace-pre-line break-words leading-relaxed">{item.evidence_quote}</blockquote>
+                          </details>
+                        </li>)}
+                      </ul>
+                      <p className="mt-3 text-xs text-muted-foreground">{lang === "zh" ? "额外贡献单独体现，不计入岗位匹配分数。" : "Additional contribution is recognized separately, not added to the role-fit score."}</p>
+                    </section>}
                   </div>
                 ))}
               </div>

@@ -27,6 +27,12 @@ describe("Person-position matching", () => {
     deepStrictEqual(restored[0]?.gaps, ["More evidence"]);
     strictEqual(restored[0]?.recommendation, "Review evidence");
   });
+  it("restores beyond-JD value separately without changing the saved role-fit score", () => {
+    const contribution = { contribution: "Built shared tooling", value: "Cross-team reuse", evidence_id: "capability:0", evidence_quote: "Built shared tooling for three teams", source: "capability" as const, date: null };
+    const result = savedHolderFits([{ ...saved, beyond_jd_contributions: [contribution] }], namedPeople, "position");
+    strictEqual(result[0]?.fit_score, saved.fit_score);
+    deepStrictEqual(result[0]?.beyond_jd_contributions, [contribution]);
+  });
   it("does not restore former, archived, unassigned or other-position matches", () => {
     const rows = namedPeople.map((person) => ({ ...saved, person_id: person.id }));
     deepStrictEqual(savedHolderFits(rows, namedPeople, "position").map((row) => row.person_id), ["holder"]);

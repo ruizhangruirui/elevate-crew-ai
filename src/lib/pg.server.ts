@@ -17,6 +17,7 @@ const IDENT = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 /** Columns whose value is a JSON array/object (jsonb), not a Postgres array. */
 const JSONB_COLS = new Set([
   "people.assessed_skills",
+  "person_role_fit.beyond_jd_contributions",
   "roles.skills",
   "talent_pool.ai_directions",
   "talent_pool.ai_role_matches",
@@ -57,7 +58,7 @@ function selectList(columns: string) {
 }
 
 /** Serialize a JS value for a bind parameter, adding a cast when required. */
-function serialize(table: string, column: string, value: unknown): { text: string; value: unknown } {
+export function serialize(table: string, column: string, value: unknown): { text: string; value: unknown } {
   if (value === null || value === undefined) return { text: "NULL", value: undefined };
   if (value instanceof Date) return { text: "$", value: value.toISOString() };
   if (typeof value === "object") {

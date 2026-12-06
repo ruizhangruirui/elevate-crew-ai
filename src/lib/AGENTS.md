@@ -16,3 +16,5 @@
 
 - Personal Profile uses URL-backed sections without matching UI; scoped analyzeRoleFit defaults to active holders via role_id and selectFitPeople, while explicit personId remains a single comparison. Career experience stays HR-owned and capability evidence manager-owned; dated work records enrich matching without permission drift.
 - Position fit displays load person_role_fit through dbQuery with role-keyed Query caching and current visible holder filtering; successful analysis refreshes that cache so reload/reopen restores saved results without retaining former holders.
+- Beyond-JD value is stored separately in person_role_fit JSON, cites validated per-person evidence via beyond-jd helpers, and includes only linked, scope-visible team achievements; JD-fit scores stay separate so extra contribution cannot mask core gaps.
+- Gateway structured text uses the streaming AI Gateway SDK and generated model contracts, preserving configured models; custom company services retain existing compatible transport.

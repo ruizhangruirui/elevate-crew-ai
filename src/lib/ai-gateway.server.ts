@@ -3,7 +3,7 @@ type JsonSchema = Record<string, unknown>;
 /**
  * AI 调用配置（全部可在服务器环境变量中覆盖，方便内网部署切换到公司模型）：
  * - AI_BASE_URL：OpenAI 兼容接口地址；设置 AI_API_KEY/OPENAI_API_KEY 时默认 OpenAI 官方接口，否则默认 Lovable AI 网关
- * - AI_API_KEY / OPENAI_API_KEY：接口密钥，默认 LOVABLE_API_KEY
+ * - AI_API_KEY / OPENAI_API_KEY：公司接口密钥；Lovable AI 网关认证由 SDK 管理
  * - AI_MODEL：模型 ID；OpenAI 直连默认 gpt-5，Lovable 网关默认 openai/gpt-6-astra
  */
 const LOVABLE_BASE_URL = "https://ai.gateway.lovable.dev/v1";
@@ -29,11 +29,11 @@ export function aiConfig(provider?: AiProvider) {
   }
   const ownKey = process.env["AI_API_KEY"] || process.env["OPENAI_API_KEY"];
   if (provider === "openai" && !ownKey) throw new Error("OpenAI 未配置：请在服务器环境变量中设置 OPENAI_API_KEY");
-  const apiKey = ownKey || process.env["LOVABLE_API_KEY"];
-  if (!apiKey) throw new Error("AI 服务未配置：请在服务器环境变量中设置 AI_API_KEY");
+  const apiKey = ownKey;
   const defaultBase = ownKey ? OPENAI_BASE_URL : LOVABLE_BASE_URL;
   const baseURL = (process.env["AI_BASE_URL"] || defaultBase).replace(/\/+$/, "");
   const isLovableGateway = baseURL.startsWith(LOVABLE_BASE_URL);
+  if (!isLovableGateway && !apiKey) throw new Error("AI 服务未配置：请在服务器环境变量中设置 AI_API_KEY");
   const defaultModel = isLovableGateway ? LOVABLE_DEFAULT_MODEL : OPENAI_DEFAULT_MODEL;
   return { baseURL, apiKey, model: process.env["AI_MODEL"] || defaultModel, isLovableGateway };
 }
@@ -69,22 +69,24 @@ export async function generateStructured<T>({
   const config = aiConfig(provider);
   const usedModel = model || config.model;
 
+  if (config.isLovableGateway) {
+    const { generateGatewayStructured } = await import("./ai-gateway-sdk.server");
+    return generateGatewayStructured<T>({ model: usedModel, system, input, schemaName, schema });
+  }
+  if (!config.apiKey) throw new Error("AI 服务未配置：请检查服务器配置。");
+
   // Qwen/DeepSeek and internal compatible endpoints cannot be assumed to
   // support OpenAI Responses parameters. Keep native OpenAI/Gateway unchanged.
   const apiStyle = provider === "huawei" ? process.env["HUAWEI_AI_API_STYLE"] : process.env["AI_API_STYLE"];
   if (!config.isLovableGateway && (apiStyle === "chat" || (config.baseURL !== OPENAI_BASE_URL && apiStyle !== "responses"))) {
     const { generateCompatibleStructured } = await import("./ai-compatible.server");
-    return generateCompatibleStructured<T>({ ...config, model: usedModel, system, input, schema });
+    return generateCompatibleStructured<T>({ ...config, apiKey: config.apiKey, model: usedModel, system, input, schema });
   }
 
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     Authorization: `Bearer ${config.apiKey}`,
   };
-  if (config.isLovableGateway) {
-    headers["Lovable-API-Key"] = config.apiKey;
-    headers["X-Lovable-AIG-SDK"] = "fetch";
-  }
 
   const res = await fetch(`${config.baseURL}/responses`, {
     method: "POST",

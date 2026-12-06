@@ -379,6 +379,13 @@
       "when": 1796546241114,
       "tag": "0053_role_profile_success_and_overview",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796559630905,
+      "tag": "0054_position_fit_beyond_jd_value",
+      "breakpoints": true
     }
   ]
 }

@@ -1278,6 +1278,7 @@ export type Database = {
       }
       person_role_fit: {
         Row: {
+          beyond_jd_contributions: NonNullable<Json>
           created_at: string
           fit_score: number
           gaps: string[]
@@ -1293,6 +1294,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          beyond_jd_contributions?: NonNullable<Json>
           created_at?: string
           fit_score?: number
           gaps?: string[]
@@ -1307,6 +1309,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          beyond_jd_contributions?: NonNullable<Json>
           created_at?: string
           fit_score?: number
           gaps?: string[]

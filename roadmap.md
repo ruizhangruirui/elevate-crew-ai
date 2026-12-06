@@ -1,3 +1,5 @@
+- [x] Recognize and persist evidence-backed beyond-JD contributions separately from fit score; 35 focused tests, desktop/mobile browser fixtures, schema readback and a real AI check on fictional records passed. Actual employee-session save/readback remains blocked below.
+- [x] User confirmed beyond-JD contributions are a separate value assessment, not additional points in the matching score.
 - [x] Restore saved position AI matches after reload/reopen; 22 focused regressions and simulated desktop/mobile checks verify current-holder filtering, role separation and read-failure retry without rerunning AI.
 - [ ] Verify saved position matches through a real app-owned session (blocked: no app-owned account session available).
 - [x] Restrict default position matching to active holders with database role filtering and a shared selector; preserve explicit person/position comparisons. 19 focused tests and desktop/mobile fixtures cover both entry points, empty positions and unchanged permissions.

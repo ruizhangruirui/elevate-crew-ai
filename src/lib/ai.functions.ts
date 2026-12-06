@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireAppAuth } from "./app-auth-middleware";
 import { roleAiInput, roleProfileSystem, roleFitSystem } from "./role-ai";
 import { personFitInput, assertFitPersonScope, fitEvidence, selectFitPeople } from "./person-position";
+import { contributionEvidence, validateBeyondJd, type BeyondJdContribution } from "./beyond-jd";
 
 export type AiProvider = "openai" | "huawei";
 
@@ -34,6 +35,7 @@ export type FitResult = {
   strengths: string[];
   gaps: string[];
   recommendation: string;
+  beyond_jd_contributions?: BeyondJdContribution[];
 };
 
 const strArray = { type: "array", items: { type: "string" } };
@@ -166,14 +168,24 @@ export const analyzeRoleFit = createServerFn({ method: "POST" })
     const eligible = selectFitPeople(people ?? [], data.roleId, data.personId);
     if (!eligible.length) throw new Error(data.personId ? "该人员暂无可分析的在职资料" : "该岗位暂无可分析的在职承担者，请在个人档案中选择岗位进行指定匹配");
     const ids = eligible.map((person) => person.id);
-    const [performance, achievements] = await Promise.all([
+    const [performance, achievements, contributors] = await Promise.all([
       context.supabase.from("performance_records").select("person_id,period,rating,summary,highlights,improvements,recorded_on").in("person_id", ids).order("recorded_on", { ascending: false }),
       context.supabase.from("person_milestones").select("person_id,kind,title,detail,effective_on").in("person_id", ids).order("effective_on", { ascending: false }),
+      context.supabase.from("team_achievement_contributors").select("person_id,achievement_id").in("person_id", ids),
     ]);
-    if (performance.error || achievements.error) throw new Error("无法读取人员成果与绩效证据");
-    const candidates = eligible.map((person) => ({ ...person, ...fitEvidence(person.id, performance.data ?? [], achievements.data ?? []) }));
+    if (performance.error || achievements.error || contributors.error) throw new Error("无法读取人员成果与绩效证据");
+    const achievementIds = [...new Set((contributors.data ?? []).map((row) => row.achievement_id))];
+    let teamQuery = context.supabase.from("team_achievements").select("id,title,note,achieved_on").in("id", achievementIds);
+    if (scope) teamQuery = teamQuery.in("org_node_id", [...scope.nodeIds]);
+    const teams = achievementIds.length ? await teamQuery : { data: [], error: null };
+    if (teams.error) throw new Error("无法读取团队成果证据");
+    const candidates = eligible.map((person) => ({
+      ...person,
+      ...fitEvidence(person.id, performance.data ?? [], achievements.data ?? []),
+      contribution_evidence: contributionEvidence(person, performance.data ?? [], achievements.data ?? [], teams.data ?? [], contributors.data ?? []),
+    }));
 
-    const result = await generateStructured<{ results: FitResult[] }>({
+    const result = await generateStructured<{ results: (Omit<FitResult, "beyond_jd_contributions"> & { beyond_jd_contributions: unknown })[] }>({
       provider: data.provider,
       schemaName: "role_fit",
       system:
@@ -198,6 +210,7 @@ export const analyzeRoleFit = createServerFn({ method: "POST" })
                 "strengths",
                 "gaps",
                 "recommendation",
+                "beyond_jd_contributions",
               ],
               properties: {
                 person_id: { type: "string" },
@@ -207,6 +220,17 @@ export const analyzeRoleFit = createServerFn({ method: "POST" })
                 strengths: strArray,
                 gaps: strArray,
                 recommendation: { type: "string" },
+                beyond_jd_contributions: {
+                  type: "array", maxItems: 4,
+                  items: {
+                    type: "object", additionalProperties: false,
+                    required: ["contribution", "value", "evidence_id", "evidence_quote"],
+                    properties: {
+                      contribution: { type: "string" }, value: { type: "string" },
+                      evidence_id: { type: "string" }, evidence_quote: { type: "string" },
+                    },
+                  },
+                },
               },
             },
           },
@@ -219,7 +243,7 @@ export const analyzeRoleFit = createServerFn({ method: "POST" })
       const person = candidates.find((candidate) => candidate.id === r.person_id);
       if (!person || seen.has(person.id) || !Number.isFinite(r.fit_score)) return [];
       seen.add(person.id);
-      return [{ ...r, person_name: person.name, fit_score: Math.max(0, Math.min(100, Math.round(r.fit_score))) }];
+      return [{ ...r, person_name: person.name, fit_score: Math.max(0, Math.min(100, Math.round(r.fit_score))), beyond_jd_contributions: validateBeyondJd(r.beyond_jd_contributions, person.contribution_evidence) }];
     });
 
     if (valid.length) {
@@ -233,6 +257,7 @@ export const analyzeRoleFit = createServerFn({ method: "POST" })
           strengths: r.strengths,
           gaps: r.gaps,
           recommendation: r.recommendation,
+          beyond_jd_contributions: r.beyond_jd_contributions,
           source: "ai",
           model: usedModel,
           updated_at: new Date().toISOString(),
