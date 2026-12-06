@@ -111,14 +111,14 @@ function BulletList({ items }: { items: string[] }) {
   );
 }
 
-function Module({ title, actions, children }: { title: string; actions?: React.ReactNode; children: React.ReactNode }) {
+function Module({ title, actions, children }: { title?: string; actions?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="border-b border-border/60 pb-5 last:border-b-0">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-display text-base font-semibold tracking-normal">{title}</h3>
+      {(title || actions) && <div className="flex flex-wrap items-center justify-between gap-2">
+        {title && <h3 className="font-display text-base font-semibold tracking-normal">{title}</h3>}
         {actions}
-      </div>
-      <div className="mt-3">{children}</div>
+      </div>}
+      <div className={title || actions ? "mt-3" : undefined}>{children}</div>
     </section>
   );
 }
@@ -406,7 +406,6 @@ function RoleDetailContent({
             </summary>
             <div className="mt-4 space-y-5">
           <Module
-            title={t("sheet.role.currentCoverageTitle")}
             actions={
               <span
                 className={`rounded-md px-2 py-1 text-[11px] font-medium ${
@@ -537,7 +536,7 @@ function RoleDetailContent({
               <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open/assessment:rotate-180" aria-hidden="true" />
             </summary>
             <div className="mt-4">
-          <Module title={t("sheet.role.aiAssist")}>
+          <Module>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-l-2 border-brand/40 bg-brand/5 px-3 py-2.5">
               <p className="text-xs text-muted-foreground">
                 {t("sheet.role.aiAssistDesc")}
