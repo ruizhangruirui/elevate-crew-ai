@@ -2,16 +2,17 @@ import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { PersonPicker } from "@/components/PersonPicker";
 import { VisibleToPicker } from "@/components/VisibleToPicker";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { UserPlus, UserMinus, Pencil, Sparkles, Loader2, Search, BriefcaseBusiness, ChevronDown, Plus, Trash2 } from "lucide-react";
 import { db as supabase } from "@/lib/db-client";
 import { coverageOf, type Person, type Role, type Skill } from "@/lib/talent";
 import { CAPABILITY_LEVELS, PRIORITY_LEVELS, normalizeCapabilities, positionCriticalityOf } from "@/lib/role-profile";
-import { analyzeRoleFit, generateRoleProfile, type AiProvider, type FitResult, type RoleProfileDraft } from "@/lib/ai.functions";
+import { analyzeRoleFit, generateRoleProfile, type AiProvider, type RoleProfileDraft } from "@/lib/ai.functions";
 import { AiProviderSelect } from "@/components/AiProviderSelect";
-import { selectFitPeople } from "@/lib/person-position";
+import { savedHolderFits, selectFitPeople, type SavedRoleFit } from "@/lib/person-position";
+import { useAuth } from "@/hooks/useAuth";
 import { ConfirmAction } from "@/components/ConfirmAction";
 import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
@@ -147,7 +148,20 @@ function RoleDetailContent({
   const [editing, setEditing] = useState(false);
   const [profileSection, setProfileSection] = useState<ProfileSection | null>("overview");
   const [assignSeat, setAssignSeat] = useState<number | null>(null);
-  const [fits, setFits] = useState<FitResult[]>([]);
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const savedFits = useQuery({
+    queryKey: ["role-fit", role?.id],
+    enabled: open && !!role && !!user && user.role !== "recruiter",
+    queryFn: async (): Promise<SavedRoleFit[]> => {
+      const { data, error } = await supabase.from("person_role_fit")
+        .select("person_id,role_id,fit_score,summary,strengths,gaps,recommendation")
+        .eq("role_id", role!.id);
+      if (error) throw new Error(error.message);
+      return data ?? [];
+    },
+  });
+  const fits = role ? savedHolderFits(savedFits.data ?? [], people, role.id) : [];
   const [profileDraft, setProfileDraft] = useState<RoleProfileDraft | null>(null);
   const [aiProvider, setAiProvider] = useState<AiProvider | undefined>(undefined);
   const runProfile = useServerFn(generateRoleProfile);
@@ -205,7 +219,10 @@ function RoleDetailContent({
       return runFit({ data: { roleId: role.id, lang, provider: aiProvider } });
     },
     onSuccess: (rows) => {
-      setFits(rows);
+      if (!role) return;
+      queryClient.setQueryData(["role-fit", role.id], rows.map((row) => ({ ...row, role_id: role.id })));
+      void queryClient.invalidateQueries({ queryKey: ["role-fit", role.id] });
+      void queryClient.invalidateQueries({ queryKey: ["person-position-fit"] });
       toast.success(t("sheet.role.fitAnalysisDone").replace("{n}", String(rows.length)));
     },
     onError: (e: Error) => toast.error(e.message),
@@ -252,7 +269,7 @@ function RoleDetailContent({
 
   return (
     <Sheet open={open} onOpenChange={(value) => {
-      if (!value) { setFits([]); setProfileDraft(null); setEditing(false); setProfileSection("overview"); }
+      if (!value) { setProfileDraft(null); setEditing(false); setProfileSection("overview"); }
       onOpenChange(value);
     }}>
       <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
@@ -314,7 +331,6 @@ function RoleDetailContent({
                 onSectionChange={setProfileSection}
                 onDone={() => {
                   setProfileDraft(null);
-                  setFits([]);
                   setEditing(false);
                   onDone();
                 }}
@@ -540,7 +556,7 @@ function RoleDetailContent({
           <Module>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-l-2 border-brand/40 bg-brand/5 px-3 py-2.5">
               <p className="text-xs text-muted-foreground">
-                {lang === "zh" ? `只匹配该岗位的 ${owners.length} 位在职承担者；指定人员与其他岗位的匹配可在个人档案中进行。` : `Match only this position's ${owners.length} active holders. For a specific person and another position, use their profile.`}
+                {lang === "zh" ? `只匹配该岗位的 ${owners.length} 位在职承担者。` : `Match only this position's ${owners.length} active holders.`}
               </p>
               <div className="flex items-center gap-2">
                 <AiProviderSelect value={aiProvider} onChange={setAiProvider} />
@@ -555,6 +571,11 @@ function RoleDetailContent({
               </div>
             </div>
 
+            {savedFits.isLoading && <p className="mb-3 text-sm text-muted-foreground">{lang === "zh" ? "正在读取已保存的分析…" : "Loading saved analysis…"}</p>}
+            {savedFits.isError && <div className="mb-3 flex items-center gap-3 text-sm text-danger" role="alert">
+              <span>{lang === "zh" ? "无法读取已保存的分析，请重试。" : "Unable to load saved analysis. Please retry."}</span>
+              <Button variant="outline" size="sm" onClick={() => void savedFits.refetch()}>{lang === "zh" ? "重试" : "Retry"}</Button>
+            </div>}
             {fits.length > 0 && (
               <div className="mb-4 space-y-3">
                 {fits.map((f) => (

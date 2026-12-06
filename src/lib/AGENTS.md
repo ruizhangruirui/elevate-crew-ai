@@ -14,4 +14,5 @@
 - Talent location extraction requires an exact supporting CV passage and complete place-name evidence; preserve the stored location on absent evidence, so AI cannot invent geography or erase supplied addresses.
 - Talent Map report downloads as Word (docx, browser-generated from loaded authorized rows) grouped area → company → people; prepared before a separate download click.
 
-- Personal Profile uses URL-backed section/position selection; scoped analyzeRoleFit defaults to active position holders via a role_id query filter and selectFitPeople, while explicit personId compares only that person. Career experience stays HR-owned; capability evidence stays manager-owned. Dated milestones/performance enrich matching without permission drift.
+- Personal Profile uses URL-backed sections without matching UI; scoped analyzeRoleFit defaults to active holders via role_id and selectFitPeople, while explicit personId remains a single comparison. Career experience stays HR-owned and capability evidence manager-owned; dated work records enrich matching without permission drift.
+- Position fit displays load person_role_fit through dbQuery with role-keyed Query caching and current visible holder filtering; successful analysis refreshes that cache so reload/reopen restores saved results without retaining former holders.

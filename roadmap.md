@@ -1,3 +1,5 @@
+- [x] Restore saved position AI matches after reload/reopen; 22 focused regressions and simulated desktop/mobile checks verify current-holder filtering, role separation and read-failure retry without rerunning AI.
+- [ ] Verify saved position matches through a real app-owned session (blocked: no app-owned account session available).
 - [x] Restrict default position matching to active holders with database role filtering and a shared selector; preserve explicit person/position comparisons. 19 focused tests and desktop/mobile fixtures cover both entry points, empty positions and unchanged permissions.
 - [ ] Verify holder-only and explicit-person AI matching through a real app-owned session (blocked: app-owned sign-in unavailable; real AI and live save/readback not exercised).
 - [x] Enable achievement/performance text editing in Profile and the existing Manager Assessment path; desktop/mobile Owner/HR/Manager browser fixtures verified existing-record update scope, no duplication, cancel, reload and unchanged permission presentation. Other review/team-achievement editors and summaries/AI evidence paths checked.

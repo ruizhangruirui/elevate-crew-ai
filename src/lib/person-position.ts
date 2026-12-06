@@ -2,6 +2,7 @@ import { z } from "zod";
 import { normalizeKey } from "./capability";
 import type { Skill } from "./talent";
 import { fitCandidates } from "./role-ai";
+import type { FitResult } from "./ai.functions";
 
 export const personFitInput = z.object({
   roleId: z.string().uuid(),
@@ -14,6 +15,24 @@ export const personFitInput = z.object({
 export function selectFitPeople<T extends { id: string; role_id: string | null; status: string; archived?: boolean | null }>(people: T[], roleId: string, personId?: string) {
   return fitCandidates(people).filter((person) => personId ? person.id === personId : person.role_id === roleId);
 }
+
+export type SavedRoleFit = Omit<FitResult, "person_name" | "summary" | "recommendation"> & {
+  role_id: string;
+  summary: string | null;
+  recommendation: string | null;
+};
+
+/** Restore saved analysis only for current, visible holders of this position. */
+export function savedHolderFits(rows: SavedRoleFit[], people: PersonFitHolder[], roleId: string): FitResult[] {
+  const holders = new Map(selectFitPeople(people, roleId).map((person) => [person.id, person]));
+  return rows.flatMap((row) => {
+    const person = holders.get(row.person_id);
+    if (row.role_id !== roleId || !person) return [];
+    return [{ ...row, person_name: person.name, summary: row.summary ?? "", recommendation: row.recommendation ?? "" }];
+  }).sort((a, b) => b.fit_score - a.fit_score);
+}
+
+type PersonFitHolder = { id: string; name: string; role_id: string | null; status: string; archived?: boolean | null };
 
 const levels: Record<string, number> = { working: 1, proficient: 2, advanced: 3, expert: 4 };
 
