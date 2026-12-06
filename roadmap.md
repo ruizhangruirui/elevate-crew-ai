@@ -1,5 +1,5 @@
 - [x] Match the supplied Role Profile reference: identity/status header, pill section selectors, two-column facts and collapsed existing coverage/assessment. Desktop/mobile fixture checks and 19 regressions passed.
-- [ ] Confirm whether to add the extra screenshot tabs (JD, Career Path, Assessment, Talent); waiting on the user’s choice.
+- [x] User confirmed retaining only the existing four profile sections; no extra screenshot tabs or new content.
 - [x] Restructure Role Profile into click-to-expand Position Overview, Capability, Success Profile and Strategic Position Profile; per-role fields, AI draft support, database verification, 31 focused regressions and preview build passed.
 - [ ] Verify the new Role Profile section selection and save/readback through a real app-owned session (blocked: preview redirects to /auth; managed test sign-in does not authenticate this app).
 - [x] Restore Recruiting AI score tones (75+ green, 55–74 brand, lower scores muted), candidate-name hover summaries and named full details in both score list and candidate dialog; isolated desktop/mobile hover, click and re-analysis checks passed, with nine recruiting regressions passing. Real signed-in list verification remains blocked as below.
