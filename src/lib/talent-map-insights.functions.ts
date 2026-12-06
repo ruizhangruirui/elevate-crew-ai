@@ -16,7 +16,7 @@ export const generateMapInsights = createServerFn({ method: "POST" })
     if (configError) throw new Error(configError.message);
     const areas = parseAreas(config?.[0]?.name);
     if (data.area && !areas.includes(data.area)) throw new Error("Research area has changed; refresh the map.");
-    const { data: rows, error } = await db.from("talent_pool").select("id,current_company,tech_area,tech_areas_secondary,archived").eq("archived", false);
+    const { data: rows, error } = await db.from("talent_pool").select("id,current_company,tech_area,tech_areas_secondary,archived,source,teamtailor_candidate_id").eq("archived", false);
     if (error) throw new Error(error.message);
     const sample = mapInsightSample(rows ?? [], areas, data.area, data.company);
     if (!sample.companies.length) throw new Error(data.lang === "zh" ? "当前筛选没有可分析的公司样本" : "No company samples for the current filters");

@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { generateTechAreas, reclassifyTalentAreas, saveTechAreas } from "@/lib/talent-pool.functions";
 import { AiProviderSelect } from "@/components/AiProviderSelect";
 import type { AiProvider } from "@/lib/ai.functions";
-import { researchAreasWithCoverage, isManualMapTalent } from "@/lib/research-areas";
+import { researchAreasWithCoverage, manualMapTalents } from "@/lib/research-areas";
 import { buildTechLandscape, companyMoves, DEFAULT_TECH_AREAS, normalizeCompany } from "@/lib/talent-map";
 import type { TalentRow } from "@/lib/talent-pool";
 import { TalentMapInsights } from "@/components/TalentMapInsights";
@@ -24,8 +24,9 @@ import { TalentProfileLinks } from "@/components/TalentProfileLinks";
 export function TalentMap({ talents, areas, canEdit, canAnalyze = false, selected = new Set<string>(), onToggle, onSelectMany, onClearSelection, onChanged }: { talents: TalentRow[]; areas: string[]; canEdit: boolean; canAnalyze?: boolean; selected?: Set<string>; onToggle?: (id: string) => void; onSelectMany?: (ids: string[]) => void; onClearSelection?: () => void; onChanged: () => void }) {
   const { lang } = useI18n();
   const l = (zh: string, en: string) => (lang === "zh" ? zh : en);
-  const landscape = useMemo(() => buildTechLandscape(talents, researchAreasWithCoverage(areas.length ? areas : [...DEFAULT_TECH_AREAS], talents)), [talents, areas]);
-  const moves = useMemo(() => companyMoves(talents), [talents]);
+  const mapTalents = useMemo(() => manualMapTalents(talents), [talents]);
+  const landscape = useMemo(() => buildTechLandscape(mapTalents, researchAreasWithCoverage(areas.length ? areas : [...DEFAULT_TECH_AREAS], mapTalents)), [mapTalents, areas]);
+  const moves = useMemo(() => companyMoves(mapTalents), [mapTalents]);
   const [tech, setTech] = useState<string | null>(null);
   const [company, setCompany] = useState<string | null>(null);
   const [pick, setPick] = useState<{ area: string; company: string | null } | null>(null);
@@ -35,7 +36,7 @@ export function TalentMap({ talents, areas, canEdit, canAnalyze = false, selecte
   const stopReclass = useRef(false);
   /** After a catalog change, re-map only manually maintained people with readable CVs. */
   const runReclassify = async (provider?: AiProvider) => {
-    const ids = talents.filter((t) => !t.archived && t.has_cv_text && isManualMapTalent(t)).map((t) => t.id);
+    const ids = mapTalents.filter((t) => !t.archived && t.has_cv_text).map((t) => t.id);
     if (!ids.length) { onChanged(); return; }
     stopReclass.current = false;
     setReclass({ done: 0, total: ids.length });
@@ -67,7 +68,8 @@ export function TalentMap({ talents, areas, canEdit, canAnalyze = false, selecte
   const visible = landscape.filter((item) => (!activeTech || item.area === activeTech) && (!company || item.companies.some(([co]) => co === company)));
   const selectedArea = landscape.find((item) => item.area === pick?.area);
   const people = (selectedArea?.people ?? []).filter((t) => !pick?.company || normalizeCompany(t.current_company) === pick.company);
-  const insightSample = mapInsightSample(talents, landscape.map((item) => item.area), activeTech, company);
+  const selectedMapTalents = mapTalents.filter((t) => selected.has(t.id));
+  const insightSample = mapInsightSample(mapTalents, landscape.map((item) => item.area), activeTech, company);
 
   return (
     <div className="space-y-4">
@@ -94,7 +96,7 @@ export function TalentMap({ talents, areas, canEdit, canAnalyze = false, selecte
         <div className="min-w-0">
           {pick && selectedArea ? <section className="space-y-3">
             <div className="space-y-3"><Button variant="ghost" size="sm" onClick={() => setPick(null)}><ArrowLeft className="mr-1 h-4 w-4" />{l("返回版图", "Back to map")}</Button><div className="flex items-start justify-between gap-4"><h3 className="min-w-0 break-words text-xl font-semibold leading-7">{pick.area}{pick.company ? ` · ${pick.company}` : ""}</h3><span className="shrink-0 pt-1 text-sm text-muted-foreground">{people.length} {l("位人才", "talents")}</span></div></div>
-            {onSelectMany && <div className="flex flex-wrap items-center gap-2"><Button variant="ghost" size="sm" disabled={!people.length} onClick={() => onSelectMany(people.map((t) => t.id))}>{l("全选", "Select all")}</Button>{!!selected.size && <><Button variant="ghost" size="sm" onClick={onClearSelection}>{l("取消选择", "Clear selection")}</Button><TalentExport talents={talents.filter((t) => selected.has(t.id))} /></>}</div>}
+            {onSelectMany && <div className="flex flex-wrap items-center gap-2"><Button variant="ghost" size="sm" disabled={!people.length} onClick={() => onSelectMany(people.map((t) => t.id))}>{l("全选", "Select all")}</Button>{!!selectedMapTalents.length && <><Button variant="ghost" size="sm" onClick={onClearSelection}>{l("取消选择", "Clear selection")}</Button><TalentExport talents={selectedMapTalents} /></>}</div>}
             <ul className="divide-y divide-border/60">{people.map((t) => <li key={t.id} className="flex items-center gap-2">{onToggle && <Checkbox aria-label={l("选择人才", "Select talent") + `: ${t.name || l("待识别姓名", "Name pending")}`} checked={selected.has(t.id)} onCheckedChange={() => onToggle(t.id)} />}<Button variant="ghost" onClick={() => setPerson(t)} className="h-auto min-h-16 min-w-0 flex-1 justify-between gap-3 whitespace-normal px-2 py-3 text-left"><span className="min-w-0"><span className="block break-words text-base font-semibold leading-6">{t.name || l("待识别姓名", "Name pending")}</span>{(t.current_title || t.headline || (!pick.company && t.current_company)) && <span className="mt-1 block break-words text-sm font-normal leading-6 text-muted-foreground">{[!pick.company && normalizeCompany(t.current_company), t.current_title || t.headline].filter(Boolean).join(" · ")}</span>}</span><ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" /></Button></li>)}</ul>
             {!people.length && <p className="py-8 text-sm text-muted-foreground">{l("暂无人才样本", "No talent samples")}</p>}
           </section> : <div className={`grid gap-4 ${visible.length > 1 ? "xl:grid-cols-2" : "max-w-2xl"}`}>

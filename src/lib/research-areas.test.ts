@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import { deepStrictEqual, strictEqual } from "node:assert/strict";
-import { verifiedResearchAreas, researchAreasWithCoverage, isManualMapTalent } from "./research-areas";
+import { verifiedResearchAreas, researchAreasWithCoverage, isManualMapTalent, manualMapTalents } from "./research-areas";
+import { buildTechLandscape } from "./talent-map";
 
 describe("AI-derived research areas", () => {
   it("includes manually maintained talents in map classification", () => {
@@ -32,5 +33,20 @@ describe("AI-derived research areas", () => {
   });
   it("keeps classified people visible after humans adjust the catalog", () => {
     deepStrictEqual(researchAreasWithCoverage(["New AI area"], [{ archived: false, tech_area: "Previous area", tech_areas_secondary: ["New AI area"] }, { archived: true, tech_area: "Archived area" }]), ["New AI area", "Previous area"]);
+  });
+  it("removes TeamTailor people and their stale areas from map inputs", () => {
+    const rows = [
+      { id: "manual", source: "Manual", teamtailor_candidate_id: null, archived: false, current_company: "Google", tech_area: "Inference", tech_areas_secondary: [] },
+      { id: "synced", source: "TeamTailor", teamtailor_candidate_id: "tt-1", archived: false, current_company: "NVIDIA", tech_area: "Legacy", tech_areas_secondary: ["Inference"] },
+      { id: "linked", source: "Manual", teamtailor_candidate_id: "tt-2", archived: false, current_company: "Meta", tech_area: "Linked legacy", tech_areas_secondary: [] },
+    ];
+    const manual = manualMapTalents(rows);
+    deepStrictEqual(manual.map((talent) => talent.id), ["manual"]);
+    const catalog = researchAreasWithCoverage(["Inference"], manual);
+    deepStrictEqual(catalog, ["Inference"]);
+    const landscape = buildTechLandscape(manual, catalog);
+    strictEqual(landscape.length, 1);
+    strictEqual(landscape[0]?.people[0]?.id, "manual");
+    deepStrictEqual(landscape[0]?.companies, [["Google", 1]]);
   });
 });

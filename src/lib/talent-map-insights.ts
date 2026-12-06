@@ -1,8 +1,11 @@
 import { buildTechLandscape, normalizeCompany, type MapTalent } from "./talent-map";
+import { manualMapTalents } from "./research-areas";
 
-/** Aggregate only; identities and CV text never enter the model payload. */
-export function mapInsightSample(talents: MapTalent[], catalog: string[], area: string | null, company: string | null) {
-  const live = talents.filter((t) => !t.archived && (!company || normalizeCompany(t.current_company) === company));
+export type MapInsightTalent = MapTalent & { source: string | null; teamtailor_candidate_id: string | null };
+
+/** Aggregate only manually maintained talent; identities and CV text never enter the model payload. */
+export function mapInsightSample(talents: MapInsightTalent[], catalog: string[], area: string | null, company: string | null) {
+  const live = manualMapTalents(talents).filter((t) => !t.archived && (!company || normalizeCompany(t.current_company) === company));
   const landscape = buildTechLandscape(live, catalog).filter((item) => !area || item.area === area);
   const classified = new Set(landscape.flatMap((item) => item.people.map((t) => t.id)));
   const cells = landscape.flatMap((item) => item.companies.map(([co, count]) => ({ company: co, area: item.area, count })));
