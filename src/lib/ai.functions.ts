@@ -145,7 +145,7 @@ export const analyzeRoleFit = createServerFn({ method: "POST" })
     const { data: role, error } = await context.supabase
       .from("roles")
       .select(
-        "id, title, description, level_min, level_max, criticality, domains, knowledge, leadership, experience, skills",
+        "id, title, description, level_min, level_max, criticality, domains, knowledge, leadership, experience, skills, expected_outcomes_6m, expected_outcomes_12m, assessment_dimensions",
       )
       .eq("id", data.roleId)
       .single();
