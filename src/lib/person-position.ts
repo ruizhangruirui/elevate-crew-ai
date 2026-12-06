@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { normalizeKey } from "./capability";
 import type { Skill } from "./talent";
+import { fitCandidates } from "./role-ai";
 
 export const personFitInput = z.object({
   roleId: z.string().uuid(),
@@ -8,6 +9,11 @@ export const personFitInput = z.object({
   lang: z.enum(["zh", "en"]).optional(),
   provider: z.enum(["openai", "huawei"]).optional(),
 });
+
+/** An explicit person is a single comparison; otherwise only current position holders. */
+export function selectFitPeople<T extends { id: string; role_id: string | null; status: string; archived?: boolean | null }>(people: T[], roleId: string, personId?: string) {
+  return fitCandidates(people).filter((person) => personId ? person.id === personId : person.role_id === roleId);
+}
 
 const levels: Record<string, number> = { working: 1, proficient: 2, advanced: 3, expert: 4 };
 

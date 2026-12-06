@@ -11,6 +11,7 @@ import { coverageOf, type Person, type Role, type Skill } from "@/lib/talent";
 import { CAPABILITY_LEVELS, PRIORITY_LEVELS, normalizeCapabilities, positionCriticalityOf } from "@/lib/role-profile";
 import { analyzeRoleFit, generateRoleProfile, type AiProvider, type FitResult, type RoleProfileDraft } from "@/lib/ai.functions";
 import { AiProviderSelect } from "@/components/AiProviderSelect";
+import { selectFitPeople } from "@/lib/person-position";
 import { ConfirmAction } from "@/components/ConfirmAction";
 import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
@@ -210,7 +211,7 @@ function RoleDetailContent({
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const owners = role ? people.filter((p) => p.role_id === role.id && p.status === "onboard") : [];
+  const owners = role ? selectFitPeople(people, role.id) : [];
   const unassigned = role ? people.filter((p) => p.role_id !== role.id && p.status === "onboard" && !p.archived) : [];
   const cov = role ? coverageOf(role, people) : null;
 
@@ -539,11 +540,11 @@ function RoleDetailContent({
           <Module>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-l-2 border-brand/40 bg-brand/5 px-3 py-2.5">
               <p className="text-xs text-muted-foreground">
-                {t("sheet.role.aiAssistDesc")}
+                {lang === "zh" ? `只匹配该岗位的 ${owners.length} 位在职承担者；指定人员与其他岗位的匹配可在个人档案中进行。` : `Match only this position's ${owners.length} active holders. For a specific person and another position, use their profile.`}
               </p>
               <div className="flex items-center gap-2">
                 <AiProviderSelect value={aiProvider} onChange={setAiProvider} />
-                <Button size="sm" className="gap-1.5" disabled={aiFit.isPending || editing} onClick={() => aiFit.mutate()}>
+                <Button size="sm" className="gap-1.5" disabled={aiFit.isPending || editing || owners.length === 0} onClick={() => aiFit.mutate()}>
                   {aiFit.isPending ? (
                     <Loader2 className="size-3.5 animate-spin" />
                   ) : (

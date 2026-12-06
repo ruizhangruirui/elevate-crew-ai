@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireAppAuth } from "./app-auth-middleware";
-import { roleAiInput, roleProfileSystem, roleFitSystem, fitCandidates } from "./role-ai";
-import { personFitInput, assertFitPersonScope, fitEvidence } from "./person-position";
+import { roleAiInput, roleProfileSystem, roleFitSystem } from "./role-ai";
+import { personFitInput, assertFitPersonScope, fitEvidence, selectFitPeople } from "./person-position";
 
 export type AiProvider = "openai" | "huawei";
 
@@ -158,11 +158,13 @@ export const analyzeRoleFit = createServerFn({ method: "POST" })
       .order("created_at");
     if (scope) peopleQuery = peopleQuery.in("id", [...scope.personIds]);
     if (data.personId) peopleQuery = peopleQuery.eq("id", data.personId);
+    else peopleQuery = peopleQuery.eq("role_id", data.roleId);
+    peopleQuery = peopleQuery.eq("status", "onboard");
     const { data: people, error: peopleError } = await peopleQuery;
     if (peopleError) throw new Error("无法读取人员评估资料");
 
-    const eligible = fitCandidates(people ?? []);
-    if (!eligible.length) throw new Error("暂无可分析的人员数据");
+    const eligible = selectFitPeople(people ?? [], data.roleId, data.personId);
+    if (!eligible.length) throw new Error(data.personId ? "该人员暂无可分析的在职资料" : "该岗位暂无可分析的在职承担者，请在个人档案中选择岗位进行指定匹配");
     const ids = eligible.map((person) => person.id);
     const [performance, achievements] = await Promise.all([
       context.supabase.from("performance_records").select("person_id,period,rating,summary,highlights,improvements,recorded_on").in("person_id", ids).order("recorded_on", { ascending: false }),

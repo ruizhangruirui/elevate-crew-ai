@@ -1,8 +1,28 @@
 import { describe, it } from "node:test";
 import { deepStrictEqual, strictEqual, throws } from "node:assert/strict";
-import { compareCapabilities, assertFitPersonScope, updateAssessedCapability, fitEvidence, personFitInput } from "./person-position";
+import { compareCapabilities, assertFitPersonScope, updateAssessedCapability, fitEvidence, personFitInput, selectFitPeople } from "./person-position";
 
 describe("Person-position matching", () => {
+  const personnel = [
+    { id: "holder", role_id: "position", status: "onboard", archived: false },
+    { id: "other-holder", role_id: "other", status: "onboard", archived: false },
+    { id: "unassigned", role_id: null, status: "onboard", archived: false },
+    { id: "former", role_id: "position", status: "left", archived: false },
+    { id: "archived", role_id: "position", status: "onboard", archived: true },
+  ];
+  it("defaults to only active holders of the selected position", () => {
+    deepStrictEqual(selectFitPeople(personnel, "position").map((p) => p.id), ["holder"]);
+  });
+  it("does not match everyone when the position is unfilled", () => {
+    deepStrictEqual(selectFitPeople(personnel, "unfilled"), []);
+  });
+  it("explicitly compares one person with another position without including its holders", () => {
+    deepStrictEqual(selectFitPeople(personnel, "position", "other-holder").map((p) => p.id), ["other-holder"]);
+  });
+  it("does not broaden a missing or inactive selected person to other people", () => {
+    deepStrictEqual(selectFitPeople(personnel, "position", "missing"), []);
+    deepStrictEqual(selectFitPeople(personnel, "position", "former"), []);
+  });
   it("compares a named assessed capability with the position's required level", () => {
     strictEqual(compareCapabilities([{ skill: " Research ", level: "Advanced" }], [{ skill: "research", level: "Expert" }])[0]?.status, "met");
   });
