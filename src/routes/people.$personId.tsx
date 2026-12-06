@@ -12,10 +12,9 @@ import { roleExpected } from "@/lib/contract";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/people/$personId")({
-  validateSearch: (search: Record<string, unknown>): { profile?: string; assessment?: string; matchRole?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { profile?: string; assessment?: string } => ({
     ...(typeof search["profile"] === "string" ? { profile: search["profile"] } : {}),
     ...(typeof search["assessment"] === "string" ? { assessment: search["assessment"] } : {}),
-    ...(typeof search["matchRole"] === "string" ? { matchRole: search["matchRole"] } : {}),
   }),
   head: () => ({
     meta: [
@@ -95,10 +94,8 @@ function PersonPage() {
           <PersonProfile
             profileTab={search.profile ?? "overview"}
             assessmentTab={search.assessment ?? "capability"}
-            matchRoleId={search.matchRole}
             onProfileTab={(profile) => profileNavigate({ search: (prev) => ({ ...prev, profile }), replace: true })}
             onAssessmentTab={(assessment) => profileNavigate({ search: (prev) => ({ ...prev, assessment }), replace: true })}
-            onMatchRole={(matchRole) => profileNavigate({ search: (prev) => ({ ...prev, matchRole }), replace: true })}
             person={person}
             people={data.people}
             roles={data.roles}

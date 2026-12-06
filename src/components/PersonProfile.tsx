@@ -1,7 +1,6 @@
 import { isOwnerRole } from "@/lib/app-roles";
 import { supervisorOf } from "@/lib/supervisor";
 import { updateAssessedCapability } from "@/lib/person-position";
-import { PersonPositionMatch } from "@/components/PersonPositionMatch";
 import { useMemo, useState } from "react";
 import { useLocations } from "@/lib/locations";
 import { useNavigate } from "@tanstack/react-router";
@@ -188,8 +187,6 @@ export function PersonProfile({
   onProfileTab,
   assessmentTab = "capability",
   onAssessmentTab,
-  matchRoleId,
-  onMatchRole,
 }: {
   person: Person;
   people: Person[];
@@ -201,8 +198,6 @@ export function PersonProfile({
   onProfileTab: (tab: string) => void;
   assessmentTab?: string;
   onAssessmentTab: (tab: string) => void;
-  matchRoleId?: string | undefined;
-  onMatchRole: (id: string) => void;
 }) {
   const { t, lang } = useI18n();
   const text = (zh: string, en: string) => lang === "zh" ? zh : en;
@@ -916,12 +911,11 @@ export function PersonProfile({
             )}
           </div>
 
-          <Tabs value={["overview", "experience", "achievements", "match"].includes(profileTab) ? profileTab : "overview"} onValueChange={onProfileTab}>
+          <Tabs value={["overview", "experience", "achievements"].includes(profileTab) ? profileTab : "overview"} onValueChange={onProfileTab}>
             <TabsList className="mt-4 h-auto w-full flex-wrap justify-start gap-1 rounded-xl bg-muted/50 p-1">
               <TabsTrigger className="rounded-full px-3 py-2 text-sm" value="overview">{text("个人概览", "Overview")}</TabsTrigger>
               <TabsTrigger className="rounded-full px-3 py-2 text-sm" value="experience">{text("相关经历", "Experience")}</TabsTrigger>
               <TabsTrigger className="rounded-full px-3 py-2 text-sm" value="achievements">{text("成果与发展", "Achievements")}</TabsTrigger>
-              <TabsTrigger className="rounded-full px-3 py-2 text-sm" value="match">{text("人岗匹配", "Position Match")}</TabsTrigger>
             </TabsList>
             <TabsContent value="overview" forceMount className="data-[state=inactive]:hidden">
           <Module
@@ -1206,9 +1200,6 @@ export function PersonProfile({
               </ul>
             )}
           </Module>
-            </TabsContent>
-            <TabsContent value="match" forceMount className="data-[state=inactive]:hidden">
-              <PersonPositionMatch person={person} roles={roles} selectedRoleId={matchRoleId} onSelectRole={onMatchRole} onOpenRole={onOpenRole} />
             </TabsContent>
           </Tabs>
         </div>

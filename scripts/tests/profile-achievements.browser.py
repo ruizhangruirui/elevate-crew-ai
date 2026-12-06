@@ -53,6 +53,7 @@ async def main():
     panel=career.get_by_role('tabpanel',name='Achievements',exact=True)
     await expect(panel.get_by_text('Original achievement description',exact=True)).to_be_visible()
     await expect(panel.get_by_text('Original performance summary',exact=True)).to_be_visible()
+    await expect(career.get_by_role('tab',name='Position Match',exact=True)).to_have_count(0)
     if account in ['owner','hr']:
      await panel.get_by_role('button',name='Edit achievement: Prototype award',exact=True).click()
      await expect(panel.get_by_role('textbox',name='Title',exact=True)).to_have_value('Prototype award')
@@ -96,6 +97,13 @@ async def main():
     await page.reload(wait_until='domcontentloaded')
     await expect(panel.get_by_text('Validated prototype with reproducible research results.' if account in ['owner','hr'] else 'Original achievement description',exact=True)).to_be_visible()
     await panel.screenshot(path=str(OUT/f'achievements-{width}-{account}.png'))
+    await career.get_by_role('tab',name='Experience',exact=True).click()
+    await expect(career.get_by_role('tabpanel',name='Experience',exact=True)).to_be_visible()
+    await career.get_by_role('tab',name='Overview',exact=True).click()
+    await expect(career.get_by_role('tabpanel',name='Overview',exact=True)).to_be_visible()
+    await page.goto(f'http://localhost:8080/people/{P}?profile=match&matchRole={R2}',wait_until='domcontentloaded')
+    await expect(career.get_by_role('tabpanel',name='Overview',exact=True)).to_be_visible()
+    await expect(career.get_by_role('tab',name='Position Match',exact=True)).to_have_count(0)
     assert await page.evaluate('document.documentElement.scrollWidth <= innerWidth'),'overflow'
     assert not errors,errors
     print(f'{width} {account}: editable text, record updates without duplication, cancel, reload and permission presentation passed')
