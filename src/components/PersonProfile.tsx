@@ -5,7 +5,7 @@ import { PersonPositionMatch } from "@/components/PersonPositionMatch";
 import { useMemo, useState } from "react";
 import { useLocations } from "@/lib/locations";
 import { useNavigate } from "@tanstack/react-router";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   Pencil,
@@ -207,6 +207,7 @@ export function PersonProfile({
   const { t, lang } = useI18n();
   const text = (zh: string, en: string) => lang === "zh" ? zh : en;
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const orgNodes = useQuery({ queryKey: ["org-nodes"], queryFn: fetchOrgNodes });
 
@@ -263,10 +264,11 @@ export function PersonProfile({
     reviewer: "",
   });
   const [perfOpen, setPerfOpen] = useState(false);
+  const [perfEditId, setPerfEditId] = useState<string | null>(null);
 
   const addPerf = useMutation({
     mutationFn: async () => {
-      const { error } = await supabase.from("performance_records").insert({
+      const payload = {
         person_id: person.id,
         period: perfForm.period.trim() || new Date().getFullYear().toString(),
         rating: perfForm.rating,
@@ -274,11 +276,15 @@ export function PersonProfile({
         highlights: perfForm.highlights || null,
         improvements: perfForm.improvements || null,
         reviewer: perfForm.reviewer || null,
-      });
+      };
+      const query = supabase.from("performance_records");
+      const { error } = await (perfEditId
+        ? query.update(payload).eq("id", perfEditId).eq("person_id", person.id)
+        : query.insert(payload));
       if (error) throw error;
       await supabase.from("audit_log").insert({
         person_id: person.id,
-        action: t("sheet.person.perfAddAction"),
+        action: perfEditId ? text("编辑绩效记录", "Edit performance record") : t("sheet.person.perfAddAction"),
         entity: person.name,
         detail: `${perfForm.period} · ${perfLabelOf(t, perfForm.rating)}`,
       });
@@ -286,6 +292,7 @@ export function PersonProfile({
     onSuccess: () => {
       toast.success(t("sheet.person.perfSaved"));
       setPerfOpen(false);
+      setPerfEditId(null);
       setPerfForm({
         period: "",
         rating: "meets",
@@ -295,12 +302,14 @@ export function PersonProfile({
         reviewer: "",
       });
       perfRecords.refetch();
+      queryClient.invalidateQueries({ queryKey: ["growth-data"] });
       history.refetch();
     },
     onError: (e: Error) => toast.error(e.message),
   });
 
   const [msOpen, setMsOpen] = useState(false);
+  const [msEditId, setMsEditId] = useState<string | null>(null);
   const [msForm, setMsForm] = useState({
     kind: "award",
     title: "",
@@ -313,7 +322,7 @@ export function PersonProfile({
 
   const addMilestone = useMutation({
     mutationFn: async () => {
-      const { error } = await supabase.from("person_milestones").insert({
+      const payload = {
         person_id: person.id,
         kind: msForm.kind,
         title: msForm.title.trim(),
@@ -322,11 +331,15 @@ export function PersonProfile({
         issuer: msForm.issuer || null,
         from_level: msForm.from_level ? Number(msForm.from_level) : null,
         to_level: msForm.to_level ? Number(msForm.to_level) : null,
-      });
+      };
+      const query = supabase.from("person_milestones");
+      const { error } = await (msEditId
+        ? query.update(payload).eq("id", msEditId).eq("person_id", person.id)
+        : query.insert(payload));
       if (error) throw error;
       await supabase.from("audit_log").insert({
         person_id: person.id,
-        action: t("pp.ms.action"),
+        action: msEditId ? text("编辑成果记录", "Edit achievement record") : t("pp.ms.action"),
         entity: person.name,
         detail: `${t(`pp.ms.kind.${msForm.kind}`)} · ${msForm.title}`,
       });
@@ -334,6 +347,7 @@ export function PersonProfile({
     onSuccess: () => {
       toast.success(t("pp.ms.saved"));
       setMsOpen(false);
+      setMsEditId(null);
       setMsForm({
         kind: "award",
         title: "",
@@ -344,6 +358,7 @@ export function PersonProfile({
         to_level: "",
       });
       milestones.refetch();
+      queryClient.invalidateQueries({ queryKey: ["growth-data"] });
       history.refetch();
     },
     onError: (e: Error) => toast.error(e.message),
@@ -607,6 +622,87 @@ export function PersonProfile({
     </Select>
   );
 
+  const renderPerfEditor = (prefix: string) => {
+    return perfOpen && canMgr ? (
+      <div className="mb-4 space-y-3 rounded-lg border border-border/60 bg-surface-raised/40 p-3">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="space-y-1.5">
+            <Label htmlFor={`${prefix}-period`}>{t("sheet.person.perfPeriod")}</Label>
+            <Input
+              id={`${prefix}-period`}
+              value={perfForm.period}
+              placeholder="2026 H1"
+              onChange={(e) => setPerfForm({ ...perfForm, period: e.target.value })}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor={`${prefix}-rating`}>{t("sheet.person.perfRating")}</Label>
+            <Select
+              value={perfForm.rating}
+              onValueChange={(v) => setPerfForm({ ...perfForm, rating: v })}
+            >
+              <SelectTrigger id={`${prefix}-rating`}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="exceeds">
+                  {t("sheet.person.exceedsExpectation")}
+                </SelectItem>
+                <SelectItem value="meets">{t("sheet.person.meetsExpectation")}</SelectItem>
+                <SelectItem value="below">{t("sheet.person.belowExpectation")}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor={`${prefix}-reviewer`}>{t("sheet.person.perfReviewer")}</Label>
+            <Input
+              id={`${prefix}-reviewer`}
+              value={perfForm.reviewer}
+              onChange={(e) => setPerfForm({ ...perfForm, reviewer: e.target.value })}
+            />
+          </div>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor={`${prefix}-summary`}>{t("sheet.person.perfSummary")}</Label>
+          <Textarea
+            rows={2}
+            id={`${prefix}-summary`}
+            value={perfForm.summary}
+            onChange={(e) => setPerfForm({ ...perfForm, summary: e.target.value })}
+          />
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor={`${prefix}-highlights`}>{t("sheet.person.perfHighlights")}</Label>
+            <Textarea
+              rows={2}
+              id={`${prefix}-highlights`}
+              value={perfForm.highlights}
+              onChange={(e) => setPerfForm({ ...perfForm, highlights: e.target.value })}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor={`${prefix}-improvements`}>{t("sheet.person.perfImprovements")}</Label>
+            <Textarea
+              rows={2}
+              id={`${prefix}-improvements`}
+              value={perfForm.improvements}
+              onChange={(e) => setPerfForm({ ...perfForm, improvements: e.target.value })}
+            />
+          </div>
+        </div>
+        <div className="flex gap-2">
+          <Button size="sm" onClick={() => addPerf.mutate()} disabled={addPerf.isPending}>
+            {t("sheet.save")}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => { setPerfOpen(false); setPerfEditId(null); }}>
+            {t("sheet.cancel")}
+          </Button>
+        </div>
+      </div>
+    ) : null;
+  };
+
   const yearly = (perfRecords.data ?? []) as any[];
   const imp = badgeImportance(person, roles);
 
@@ -813,7 +909,7 @@ export function PersonProfile({
               <h2 className="font-display text-lg font-semibold">{t("pp.career.title")}</h2>
               <span className="text-[11px] text-muted-foreground">{t("pp.editedBy.hr")}</span>
             </div>
-            {canHr && editing !== "career" && (
+            {canHr && editing !== "career" && (profileTab === "overview" || profileTab === "experience") && (
               <Button variant="outline" size="sm" className="gap-1.5" onClick={() => startEdit("career")}>
                 <Pencil className="size-3.5" /> {t("pp.career.edit")}
               </Button>
@@ -928,26 +1024,27 @@ export function PersonProfile({
               </div> : (person.prior_experience ?? []).length ? <ul className="space-y-3">{person.prior_experience!.map((entry, i) => <li key={i} className="whitespace-pre-line break-words rounded-xl border border-border/60 p-3 text-sm">{entry}</li>)}</ul> : <p className="text-sm text-muted-foreground">{text("尚未记录相关工作或项目经历。", "No relevant work or project experience recorded.")}</p>}
             </TabsContent>
             <TabsContent value="achievements" forceMount className="data-[state=inactive]:hidden">
-          <Module title={t("pp.career.yearly")} badge={String(yearly.length)}>
+          <Module title={t("pp.career.yearly")} badge={String(yearly.length)} actions={canMgr && <Button variant="outline" size="sm" className="gap-1.5" onClick={() => { setPerfEditId(null); setPerfForm({ period: "", rating: "meets", summary: "", highlights: "", improvements: "", reviewer: "" }); setPerfOpen(true); }}><Plus className="size-4" />{t("sheet.person.perfAdd")}</Button>}>
+            {renderPerfEditor("career-perf")}
             {yearly.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("sheet.person.noPerfRecords")}</p>
             ) : (
-              <div className="flex flex-wrap gap-1.5">
+              <ul className="space-y-3">
                 {yearly.map((r) => (
-                  <span
-                    key={r.id}
-                    className={`rounded-full border px-2.5 py-1 text-xs ${
-                      r.rating === "exceeds"
-                        ? "border-ok/50 bg-ok/10 text-ok"
-                        : r.rating === "below"
-                          ? "border-danger/50 bg-danger/10 text-danger"
-                          : "border-border/70 text-muted-foreground"
-                    }`}
-                  >
-                    {r.period} · {perfLabelOf(t, r.rating)}
-                  </span>
+                  <li key={r.id} className="rounded-xl border border-border/60 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-semibold">{r.period}</p>
+                        <span className={`rounded-full border px-2.5 py-1 text-xs ${r.rating === "exceeds" ? "border-ok/50 bg-ok/10 text-ok" : r.rating === "below" ? "border-danger/50 bg-danger/10 text-danger" : "border-border/70 text-muted-foreground"}`}>{perfLabelOf(t, r.rating)}</span>
+                      </div>
+                      {canMgr && <Button variant="ghost" size="sm" className="gap-1.5" aria-label={text(`编辑绩效：${r.period}`, `Edit performance: ${r.period}`)} onClick={() => { setPerfEditId(r.id); setPerfForm({ period: r.period ?? "", rating: r.rating ?? "meets", summary: r.summary ?? "", highlights: r.highlights ?? "", improvements: r.improvements ?? "", reviewer: r.reviewer ?? "" }); setPerfOpen(true); }}><Pencil className="size-3.5" />{text("编辑", "Edit")}</Button>}
+                    </div>
+                    {r.summary && <p className="mt-2 whitespace-pre-line break-words text-sm">{r.summary}</p>}
+                    {r.highlights && <p className="mt-2 whitespace-pre-line break-words text-sm"><span className="font-medium">{t("sheet.person.perfHighlights")} · </span>{r.highlights}</p>}
+                    {r.improvements && <p className="mt-2 whitespace-pre-line break-words text-sm"><span className="font-medium">{t("sheet.person.perfImprovements")} · </span>{r.improvements}</p>}
+                  </li>
                 ))}
-              </div>
+              </ul>
             )}
           </Module>
 
@@ -959,13 +1056,13 @@ export function PersonProfile({
                 variant="outline"
                 size="sm"
                 className="gap-1.5"
-                onClick={() => setMsOpen((v) => !v)}
+                onClick={() => { setMsEditId(null); setMsForm({ kind: "award", title: "", detail: "", effective_on: new Date().toISOString().slice(0, 10), issuer: "", from_level: "", to_level: "" }); setMsOpen(true); }}
               >
                 <Plus className="size-4" /> {t("pp.ms.add")}
               </Button>
             }
           >
-            {msOpen && (
+            {msOpen && canHr && (
               <div className="mb-4 space-y-3 rounded-lg border border-border/60 bg-surface-raised/40 p-3">
                 <div className="grid gap-3 sm:grid-cols-3">
                   <div className="space-y-1.5">
@@ -988,25 +1085,25 @@ export function PersonProfile({
                     </Select>
                   </div>
                   <div className="space-y-1.5">
-                    <Label>{t("pp.ms.date")}</Label>
+                    <Label htmlFor="milestone-effective_on">{t("pp.ms.date")}</Label>
                     <Input
                       type="date"
-                      value={msForm.effective_on}
+                      id="milestone-effective_on" value={msForm.effective_on}
                       onChange={(e) => setMsForm({ ...msForm, effective_on: e.target.value })}
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label>{t("pp.ms.issuer")}</Label>
+                    <Label htmlFor="milestone-issuer">{t("pp.ms.issuer")}</Label>
                     <Input
-                      value={msForm.issuer}
+                      id="milestone-issuer" value={msForm.issuer}
                       onChange={(e) => setMsForm({ ...msForm, issuer: e.target.value })}
                     />
                   </div>
                 </div>
                 <div className="space-y-1.5">
-                  <Label>{t("pp.ms.titleField")}</Label>
+                  <Label htmlFor="milestone-title">{t("pp.ms.titleField")}</Label>
                   <Input
-                    value={msForm.title}
+                    id="milestone-title" value={msForm.title}
                     onChange={(e) => setMsForm({ ...msForm, title: e.target.value })}
                   />
                 </div>
@@ -1031,10 +1128,10 @@ export function PersonProfile({
                   </div>
                 )}
                 <div className="space-y-1.5">
-                  <Label>{t("pp.ms.detail")}</Label>
+                  <Label htmlFor="milestone-detail">{t("pp.ms.detail")}</Label>
                   <Textarea
                     rows={2}
-                    value={msForm.detail}
+                    id="milestone-detail" value={msForm.detail}
                     onChange={(e) => setMsForm({ ...msForm, detail: e.target.value })}
                   />
                 </div>
@@ -1046,7 +1143,7 @@ export function PersonProfile({
                   >
                     {t("sheet.save")}
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setMsOpen(false)}>
+                  <Button size="sm" variant="ghost" onClick={() => { setMsOpen(false); setMsEditId(null); }}>
                     {t("sheet.cancel")}
                   </Button>
                 </div>
@@ -1061,7 +1158,7 @@ export function PersonProfile({
                 {(milestones.data ?? []).map((m: any) => (
                   <li
                     key={m.id}
-                    className="flex items-start gap-3 rounded-lg border border-border/60 bg-surface-raised/40 p-3"
+                    className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-lg border border-border/60 bg-surface-raised/40 p-3"
                   >
                     {m.kind === "promotion" ? (
                       <TrendingUp className="mt-0.5 size-4 shrink-0 text-brand" />
@@ -1080,12 +1177,14 @@ export function PersonProfile({
                           </span>
                         )}
                       </p>
-                      {m.detail && <p className="mt-1 text-xs text-foreground/85">{m.detail}</p>}
+                      {m.detail && <p className="mt-2 whitespace-pre-line break-words text-sm text-foreground/85">{m.detail}</p>}
                       <p className="mt-1 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
                         {formatDate(m.effective_on)}
                         {m.issuer ? ` · ${m.issuer}` : ""}
                       </p>
                     </div>
+                    <div className="col-start-2 flex items-center justify-end gap-1 border-t border-border/40 pt-2">
+                    {canHr && <Button variant="ghost" size="sm" className="shrink-0 gap-1.5" aria-label={text(`编辑成果：${m.title}`, `Edit achievement: ${m.title}`)} onClick={() => { setMsEditId(m.id); setMsForm({ kind: m.kind ?? "other", title: m.title ?? "", detail: m.detail ?? "", effective_on: m.effective_on ?? "", issuer: m.issuer ?? "", from_level: m.from_level != null ? String(m.from_level) : "", to_level: m.to_level != null ? String(m.to_level) : "" }); setMsOpen(true); }}><Pencil className="size-3.5" />{text("编辑", "Edit")}</Button>}
                     {canHr && <ConfirmAction
                       title={t("pp.ms.removeTitle")}
                       description={<p>{t("pp.ms.removeDesc")}</p>}
@@ -1101,6 +1200,7 @@ export function PersonProfile({
                         <Trash2 className="size-4" />
                       </Button>
                     </ConfirmAction>}
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -1133,85 +1233,13 @@ export function PersonProfile({
                 variant="outline"
                 size="sm"
                 className="gap-1.5"
-                onClick={() => setPerfOpen((v) => !v)}
+                onClick={() => { setPerfEditId(null); setPerfForm({ period: "", rating: "meets", summary: "", highlights: "", improvements: "", reviewer: "" }); setPerfOpen(true); }}
               >
                 <Plus className="size-4" /> {t("sheet.person.perfAdd")}
               </Button>
             }
           >
-            {perfOpen && (
-              <div className="mb-4 space-y-3 rounded-lg border border-border/60 bg-surface-raised/40 p-3">
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <div className="space-y-1.5">
-                    <Label>{t("sheet.person.perfPeriod")}</Label>
-                    <Input
-                      value={perfForm.period}
-                      placeholder="2026 H1"
-                      onChange={(e) => setPerfForm({ ...perfForm, period: e.target.value })}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>{t("sheet.person.perfRating")}</Label>
-                    <Select
-                      value={perfForm.rating}
-                      onValueChange={(v) => setPerfForm({ ...perfForm, rating: v })}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="exceeds">
-                          {t("sheet.person.exceedsExpectation")}
-                        </SelectItem>
-                        <SelectItem value="meets">{t("sheet.person.meetsExpectation")}</SelectItem>
-                        <SelectItem value="below">{t("sheet.person.belowExpectation")}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>{t("sheet.person.perfReviewer")}</Label>
-                    <Input
-                      value={perfForm.reviewer}
-                      onChange={(e) => setPerfForm({ ...perfForm, reviewer: e.target.value })}
-                    />
-                  </div>
-                </div>
-                <div className="space-y-1.5">
-                  <Label>{t("sheet.person.perfSummary")}</Label>
-                  <Textarea
-                    rows={2}
-                    value={perfForm.summary}
-                    onChange={(e) => setPerfForm({ ...perfForm, summary: e.target.value })}
-                  />
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label>{t("sheet.person.perfHighlights")}</Label>
-                    <Textarea
-                      rows={2}
-                      value={perfForm.highlights}
-                      onChange={(e) => setPerfForm({ ...perfForm, highlights: e.target.value })}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>{t("sheet.person.perfImprovements")}</Label>
-                    <Textarea
-                      rows={2}
-                      value={perfForm.improvements}
-                      onChange={(e) => setPerfForm({ ...perfForm, improvements: e.target.value })}
-                    />
-                  </div>
-                </div>
-                <div className="flex gap-2">
-                  <Button size="sm" onClick={() => addPerf.mutate()} disabled={addPerf.isPending}>
-                    {t("sheet.save")}
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setPerfOpen(false)}>
-                    {t("sheet.cancel")}
-                  </Button>
-                </div>
-              </div>
-            )}
+            {renderPerfEditor("manager-perf")}
             {perfRecords.isLoading ? (
               <p className="text-sm text-muted-foreground">{t("sheet.loading")}</p>
             ) : (perfRecords.data ?? []).length === 0 ? (
@@ -1225,6 +1253,7 @@ export function PersonProfile({
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-display text-sm font-semibold">{r.period}</span>
+                      {canMgr && <Button variant="ghost" size="sm" className="gap-1.5" aria-label={text(`编辑绩效：${r.period}`, `Edit performance: ${r.period}`)} onClick={() => { setPerfEditId(r.id); setPerfForm({ period: r.period ?? "", rating: r.rating ?? "meets", summary: r.summary ?? "", highlights: r.highlights ?? "", improvements: r.improvements ?? "", reviewer: r.reviewer ?? "" }); setPerfOpen(true); }}><Pencil className="size-3.5" />{text("编辑", "Edit")}</Button>}
                       <span
                         className={`rounded-full border px-2 py-0.5 text-[11px] ${
                           r.rating === "exceeds"

@@ -1,3 +1,5 @@
+- [x] Enable achievement/performance text editing in Profile and the existing Manager Assessment path; desktop/mobile Owner/HR/Manager browser fixtures verified existing-record update scope, no duplication, cancel, reload and unchanged permission presentation. Other review/team-achievement editors and summaries/AI evidence paths checked.
+- [ ] Verify achievement/performance text editing through a real app-owned session (blocked: live page requires sign-in; no app-owned session available).
 - [x] Align personal Career Profile with positions: editable experience, capability evidence, compact sections and current/other-position comparison.
 - [x] Extend scoped AI matching to a selected person with recorded experience, achievements and performance evidence; 20 focused tests and desktop/mobile Owner/HR/Manager browser fixtures passed.
 - [ ] Verify personal-profile save/readback and AI matching through a real app-owned session (blocked: actual page redirects to /auth; no app-owned account session available).
