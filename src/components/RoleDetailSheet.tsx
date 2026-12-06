@@ -35,9 +35,9 @@ import {
 
 function Fact({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="min-w-0 px-3 py-2">
-      <p className="text-[11px] text-muted-foreground">{label}</p>
-      <p className="mt-1 break-words font-display text-sm font-semibold tracking-normal tabular-nums">{value}</p>
+    <div className="min-w-0 py-2">
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <p className="mt-1.5 break-words font-display text-base font-semibold leading-snug tracking-normal tabular-nums">{value}</p>
     </div>
   );
 }
@@ -65,13 +65,13 @@ type ProfileSection = "overview" | "capability" | "success" | "strategic";
 function ProfileSectionTabs({ value, onChange }: { value: ProfileSection | null; onChange: (value: ProfileSection) => void }) {
   const { t } = useI18n();
   const sections: { id: ProfileSection; label: string }[] = [
-    { id: "overview", label: t("sheet.role.positionOverview") },
+    { id: "overview", label: t("sheet.role.overviewTab") },
     { id: "capability", label: t("sheet.role.capability") },
     { id: "success", label: t("sheet.role.successProfile") },
-    { id: "strategic", label: t("sheet.role.strategicProfile") },
+    { id: "strategic", label: t("sheet.role.strategicTab") },
   ];
   return (
-    <div className="grid grid-cols-2 gap-2 md:grid-cols-4" role="group" aria-label={t("sheet.role.profile")}>
+    <div className="flex flex-wrap gap-x-2 gap-y-2 border-b border-border/60 pb-5" role="group" aria-label={t("sheet.role.profile")}>
       {sections.map((section) => {
         const selected = value === section.id;
         return (
@@ -81,14 +81,13 @@ function ProfileSectionTabs({ value, onChange }: { value: ProfileSection | null;
             aria-expanded={selected}
             aria-controls={`role-profile-${section.id}`}
             onClick={() => onChange(section.id)}
-            className={`flex min-h-16 items-center justify-between gap-2 rounded-xl border px-3 py-3 text-left text-sm font-semibold transition-colors ${
+            className={`inline-flex min-h-10 items-center justify-center rounded-full px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
               selected
-                ? "border-brand/45 bg-brand/10 text-brand-soft shadow-sm"
-                : "border-border/70 bg-surface/60 text-foreground hover:border-brand/30 hover:bg-brand/5"
+                ? "bg-foreground text-background"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground"
             }`}
           >
             <span className="leading-snug">{section.label}</span>
-            <ChevronDown className={`size-4 shrink-0 transition-transform ${selected ? "rotate-180" : ""}`} aria-hidden="true" />
           </button>
         );
       })}
@@ -144,7 +143,7 @@ function RoleDetailContent({
 }) {
   const { t, lang } = useI18n();
   const [editing, setEditing] = useState(false);
-  const [profileSection, setProfileSection] = useState<ProfileSection | null>(null);
+  const [profileSection, setProfileSection] = useState<ProfileSection | null>("overview");
   const [assignSeat, setAssignSeat] = useState<number | null>(null);
   const [fits, setFits] = useState<FitResult[]>([]);
   const [profileDraft, setProfileDraft] = useState<RoleProfileDraft | null>(null);
@@ -251,19 +250,28 @@ function RoleDetailContent({
 
   return (
     <Sheet open={open} onOpenChange={(value) => {
-      if (!value) { setFits([]); setProfileDraft(null); setEditing(false); setProfileSection(null); }
+      if (!value) { setFits([]); setProfileDraft(null); setEditing(false); setProfileSection("overview"); }
       onOpenChange(value);
     }}>
-      <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
-        <SheetHeader className="shrink-0 border-b border-brand/15 bg-brand/5 px-5 py-5 pr-12 text-left sm:px-6">
-          <SheetDescription className="flex items-center gap-1.5 text-xs text-brand-soft">
-            <BriefcaseBusiness className="size-3.5 shrink-0" aria-hidden="true" />
-            {directionTitle}
-          </SheetDescription>
-          <SheetTitle className="break-words font-display text-2xl leading-snug tracking-normal">{role.title}</SheetTitle>
+      <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
+        <SheetHeader className="shrink-0 border-b border-border/60 px-5 py-6 pr-12 text-left sm:px-8 sm:py-8">
+          <div className="flex items-center gap-4">
+            <div className="hidden size-14 shrink-0 items-center justify-center rounded-xl bg-muted sm:flex">
+              <BriefcaseBusiness className="size-7" aria-hidden="true" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <SheetTitle className="break-words font-display text-xl leading-snug tracking-normal sm:text-2xl">{role.title}</SheetTitle>
+              <SheetDescription className="mt-2 text-sm leading-relaxed sm:text-base">
+                {[role.department || directionTitle, role.location].filter(Boolean).join(" · ")}
+              </SheetDescription>
+            </div>
+            <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium sm:text-sm ${role.position_status === "Inactive" ? "bg-muted text-muted-foreground" : "bg-ok/12 text-ok"}`}>
+              {role.position_status || "Active"}
+            </span>
+          </div>
         </SheetHeader>
 
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
+        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5 sm:px-8 sm:py-6">
           <Module
             title={t("sheet.role.profile")}
             actions={
@@ -311,15 +319,17 @@ function RoleDetailContent({
               <>
                 <ProfileSectionTabs
                   value={profileSection}
-                  onChange={(section) => setProfileSection((current) => current === section ? null : section)}
+                  onChange={setProfileSection}
                 />
 
                 {profileSection === "overview" && (
-                  <section id="role-profile-overview" className="card-glass mt-3 p-4">
-                    <div className="grid grid-cols-2 gap-y-2 sm:grid-cols-3">
+                  <section id="role-profile-overview" className="mt-6">
+                    <h3 className="mb-4 font-display text-lg font-semibold">{t("sheet.role.positionOverview")}</h3>
+                    <div className="grid grid-cols-2 gap-x-6 gap-y-4 sm:gap-x-12">
                       <Fact label={t("sheet.role.jobFamily")} value={role.job_family || "—"} />
                       <Fact label={t("sheet.role.seniority")} value={role.seniority || "—"} />
                       <Fact label={t("sheet.role.department")} value={role.department || "—"} />
+                      <Fact label={t("loc.location")} value={role.location || "—"} />
                       <Fact label={t("sheet.role.positionType")} value={role.position_type || "—"} />
                       <Fact label={t("sheet.role.positionStatus")} value={role.position_status || "Active"} />
                       <Fact label={t("pp.f.offerTitle")} value={role.job_title || "—"} />
@@ -333,8 +343,8 @@ function RoleDetailContent({
                 )}
 
                 {profileSection === "capability" && (
-                  <section id="role-profile-capability" className="card-glass mt-3 overflow-hidden">
-                    <div className="grid grid-cols-[minmax(0,1fr)_92px_72px] gap-2 border-b border-border/60 bg-brand/5 px-4 py-3 text-[11px] font-semibold text-muted-foreground">
+                  <section id="role-profile-capability" className="card-glass mt-6 overflow-hidden">
+                    <div className="grid grid-cols-[minmax(0,1fr)_92px_72px] gap-2 border-b border-border/60 bg-brand/5 px-4 py-3 text-xs font-semibold text-muted-foreground">
                       <span>{t("sheet.role.requiredCapabilities")}</span>
                       <span>{t("sheet.role.capabilityLevel")}</span>
                       <span>{t("sheet.role.priority")}</span>
@@ -350,7 +360,7 @@ function RoleDetailContent({
                 )}
 
                 {profileSection === "success" && (
-                  <section id="role-profile-success" className="card-glass mt-3 grid gap-5 p-4 sm:grid-cols-3">
+                  <section id="role-profile-success" className="mt-6 grid gap-6 sm:grid-cols-2">
                     <div>
                       <h4 className="mb-3 text-sm font-semibold">{t("sheet.role.outcomes6m")}</h4>
                       <BulletList items={role.expected_outcomes_6m ?? []} />
@@ -367,7 +377,7 @@ function RoleDetailContent({
                 )}
 
                 {profileSection === "strategic" && (
-                  <section id="role-profile-strategic" className="card-glass mt-3 grid grid-cols-2 gap-y-2 p-2 sm:grid-cols-3">
+                  <section id="role-profile-strategic" className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 sm:gap-x-12">
                     <Fact label={t("sheet.role.positionCriticality")} value={positionCriticalityOf(role)} />
                     <Fact label={t("sheet.role.talentScarcity")} value={role.talent_scarcity || "—"} />
                     <Fact label={t("sheet.role.replacementDifficulty")} value={role.replacement_difficulty || "—"} />
@@ -379,6 +389,12 @@ function RoleDetailContent({
             )}
           </Module>
 
+          <details className="group/coverage border-b border-border/60 pb-5">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-base font-semibold">
+              {t("sheet.role.currentCoverageTitle")}
+              <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open/coverage:rotate-180" aria-hidden="true" />
+            </summary>
+            <div className="mt-4 space-y-5">
           <Module
             title={t("sheet.role.currentCoverageTitle")}
             actions={
@@ -502,6 +518,15 @@ function RoleDetailContent({
             </div>
           </Module>}
 
+            </div>
+          </details>
+
+          <details className="group/assessment pb-5">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-base font-semibold">
+              {t("sheet.role.aiAssist")}
+              <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open/assessment:rotate-180" aria-hidden="true" />
+            </summary>
+            <div className="mt-4">
           <Module title={t("sheet.role.aiAssist")}>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-l-2 border-brand/40 bg-brand/5 px-3 py-2.5">
               <p className="text-xs text-muted-foreground">
@@ -591,6 +616,8 @@ function RoleDetailContent({
             </div>
             <p className="mt-3 text-[11px] text-muted-foreground">{t("sheet.role.aiFootnote")}</p>
           </Module>
+            </div>
+          </details>
         </div>
       </SheetContent>
     </Sheet>
