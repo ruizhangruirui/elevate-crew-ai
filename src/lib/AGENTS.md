@@ -13,3 +13,5 @@
 - Talent exports use authorized loaded rows and explicit string cells; prepare the browser workbook before a separate download click to preserve Safari user activation and prevent formula injection.
 - Talent location extraction requires an exact supporting CV passage and complete place-name evidence; preserve the stored location on absent evidence, so AI cannot invent geography or erase supplied addresses.
 - Talent Map report downloads as Word (docx, browser-generated from loaded authorized rows) grouped area → company → people; prepared before a separate download click.
+
+- Personal Profile uses URL-backed section/position selection; matching reuses scoped analyzeRoleFit with optional personId; career experience stays in HR-owned prior_experience and capability evidence in manager-owned assessed_skills JSON. Dated milestones/performance enrich both person and position analysis without schema or permission drift.

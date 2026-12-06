@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireAppAuth } from "./app-auth-middleware";
 import { roleAiInput, roleProfileSystem, roleFitSystem, fitCandidates } from "./role-ai";
+import { personFitInput, assertFitPersonScope, fitEvidence } from "./person-position";
 
 export type AiProvider = "openai" | "huawei";
 
@@ -130,10 +131,7 @@ export const generateRoleProfile = createServerFn({ method: "POST" })
 
 export const analyzeRoleFit = createServerFn({ method: "POST" })
   .middleware([requireAppAuth])
-  .inputValidator((input: { roleId: string; lang?: AiLang; provider?: AiProvider | undefined }) => {
-    if (!input?.roleId) throw new Error("缺少岗位");
-    return input;
-  })
+  .inputValidator((input) => personFitInput.parse(input))
   .handler(async ({ data, context }): Promise<FitResult[]> => {
     const lang: AiLang = data.lang ?? "en";
     const { generateStructured } = await import("./ai-gateway.server");
@@ -141,6 +139,7 @@ export const analyzeRoleFit = createServerFn({ method: "POST" })
     if (context.user.role === "recruiter") throw new Error("人岗匹配分析仅对 HR 和主管开放");
     const { roleAnalysisScope } = await import("./role-scope.server");
     const scope = await roleAnalysisScope(context.supabase, context.user, data.roleId);
+    assertFitPersonScope(data.personId, scope);
 
     const { data: role, error } = await context.supabase
       .from("roles")
@@ -154,15 +153,23 @@ export const analyzeRoleFit = createServerFn({ method: "POST" })
     let peopleQuery = context.supabase
       .from("people")
       .select(
-        "id, name, level, status, archived, role_id, assessed_skills, performance, prior_experience",
+        "id, name, level, status, archived, role_id, assessed_skills, performance, prior_experience, assessed_at",
       )
       .order("created_at");
     if (scope) peopleQuery = peopleQuery.in("id", [...scope.personIds]);
+    if (data.personId) peopleQuery = peopleQuery.eq("id", data.personId);
     const { data: people, error: peopleError } = await peopleQuery;
     if (peopleError) throw new Error("无法读取人员评估资料");
 
-    const candidates = fitCandidates(people ?? []);
-    if (!candidates.length) throw new Error("暂无可分析的人员数据");
+    const eligible = fitCandidates(people ?? []);
+    if (!eligible.length) throw new Error("暂无可分析的人员数据");
+    const ids = eligible.map((person) => person.id);
+    const [performance, achievements] = await Promise.all([
+      context.supabase.from("performance_records").select("person_id,period,rating,summary,highlights,improvements,recorded_on").in("person_id", ids).order("recorded_on", { ascending: false }),
+      context.supabase.from("person_milestones").select("person_id,kind,title,detail,effective_on").in("person_id", ids).order("effective_on", { ascending: false }),
+    ]);
+    if (performance.error || achievements.error) throw new Error("无法读取人员成果与绩效证据");
+    const candidates = eligible.map((person) => ({ ...person, ...fitEvidence(person.id, performance.data ?? [], achievements.data ?? []) }));
 
     const result = await generateStructured<{ results: FitResult[] }>({
       provider: data.provider,

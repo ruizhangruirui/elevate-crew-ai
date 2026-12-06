@@ -19,7 +19,7 @@ export type Direction = {
   archived: boolean;
 };
 
-export type Skill = { skill: string; level: string; priority?: string | null };
+export type Skill = { skill: string; level: string; priority?: string | null; evidence?: string | null };
 
 export type Role = {
   id: string;

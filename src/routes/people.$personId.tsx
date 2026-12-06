@@ -12,6 +12,11 @@ import { roleExpected } from "@/lib/contract";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/people/$personId")({
+  validateSearch: (search: Record<string, unknown>): { profile?: string; assessment?: string; matchRole?: string } => ({
+    ...(typeof search["profile"] === "string" ? { profile: search["profile"] } : {}),
+    ...(typeof search["assessment"] === "string" ? { assessment: search["assessment"] } : {}),
+    ...(typeof search["matchRole"] === "string" ? { matchRole: search["matchRole"] } : {}),
+  }),
   head: () => ({
     meta: [
       { title: "人员档案 · 岗位与人才管理系统" },
@@ -33,6 +38,8 @@ export const Route = createFileRoute("/people/$personId")({
 
 function PersonPage() {
   const { personId } = Route.useParams();
+  const search = Route.useSearch();
+  const profileNavigate = Route.useNavigate();
   const { t } = useI18n();
   const qc = useQueryClient();
   const router = useRouter();
@@ -86,6 +93,12 @@ function PersonPage() {
           <p className="text-sm text-muted-foreground">{t("pp.notFound")}</p>
         ) : (
           <PersonProfile
+            profileTab={search.profile ?? "overview"}
+            assessmentTab={search.assessment ?? "capability"}
+            matchRoleId={search.matchRole}
+            onProfileTab={(profile) => profileNavigate({ search: (prev) => ({ ...prev, profile }), replace: true })}
+            onAssessmentTab={(assessment) => profileNavigate({ search: (prev) => ({ ...prev, assessment }), replace: true })}
+            onMatchRole={(matchRole) => profileNavigate({ search: (prev) => ({ ...prev, matchRole }), replace: true })}
             person={person}
             people={data.people}
             roles={data.roles}

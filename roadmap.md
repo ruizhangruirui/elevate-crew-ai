@@ -1,3 +1,6 @@
+- [x] Align personal Career Profile with positions: editable experience, capability evidence, compact sections and current/other-position comparison.
+- [x] Extend scoped AI matching to a selected person with recorded experience, achievements and performance evidence; 20 focused tests and desktop/mobile Owner/HR/Manager browser fixtures passed.
+- [ ] Verify personal-profile save/readback and AI matching through a real app-owned session (blocked: actual page redirects to /auth; no app-owned account session available).
 - [x] Limit Talent Map circles, talent selections/exports, movement summaries and server-side AI insights to manually maintained talent; keep TeamTailor records in the Talent Pool list. 22 regressions passed; isolated browser checks verified filters, people, carried selections, and actual Word/Excel downloads exclude TeamTailor and linked records.
 - [x] Add Qwen/DeepSeek-compatible streamed Chat Completions for custom AI endpoints, with local required-field validation and unchanged model selection; preserve native OpenAI/Gateway Responses.
 - [ ] Verify position-profile generation against the user's real Qwen/DeepSeek services (blocked: model/service configuration and company-deployment access unavailable here; cloud has neither provider key).

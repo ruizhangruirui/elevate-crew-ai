@@ -1,5 +1,7 @@
 import { isOwnerRole } from "@/lib/app-roles";
 import { supervisorOf } from "@/lib/supervisor";
+import { updateAssessedCapability } from "@/lib/person-position";
+import { PersonPositionMatch } from "@/components/PersonPositionMatch";
 import { useMemo, useState } from "react";
 import { useLocations } from "@/lib/locations";
 import { useNavigate } from "@tanstack/react-router";
@@ -78,7 +80,7 @@ function perfLabelOf(t: (k: string) => string, key: string): string {
   return map[key] ?? key;
 }
 
-const SKILL_LEVELS = ["Proficient", "Advanced", "Expert"] as const;
+const SKILL_LEVELS = ["Working", "Proficient", "Advanced", "Expert"] as const;
 
 
 function CollapsedRest({ items, label }: { items: string[]; label: string }) {
@@ -182,6 +184,12 @@ export function PersonProfile({
   directions,
   onDone,
   onOpenRole,
+  profileTab = "overview",
+  onProfileTab,
+  assessmentTab = "capability",
+  onAssessmentTab,
+  matchRoleId,
+  onMatchRole,
 }: {
   person: Person;
   people: Person[];
@@ -189,8 +197,15 @@ export function PersonProfile({
   directions: Direction[];
   onDone: () => void;
   onOpenRole?: (roleId: string) => void;
+  profileTab?: string;
+  onProfileTab: (tab: string) => void;
+  assessmentTab?: string;
+  onAssessmentTab: (tab: string) => void;
+  matchRoleId?: string | undefined;
+  onMatchRole: (id: string) => void;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const text = (zh: string, en: string) => lang === "zh" ? zh : en;
   const { user } = useAuth();
   const navigate = useNavigate();
   const orgNodes = useQuery({ queryKey: ["org-nodes"], queryFn: fetchOrgNodes });
@@ -374,21 +389,13 @@ export function PersonProfile({
     [person],
   );
   const [skillOpen, setSkillOpen] = useState(false);
-  const [newSkill, setNewSkill] = useState({ skill: "", level: "Proficient" });
+  const [skillEditing, setSkillEditing] = useState(false);
+  const [newSkill, setNewSkill] = useState({ skill: "", level: "Proficient", evidence: "" });
 
 
   const setSkillLevel = useMutation({
-    mutationFn: async ({ skill, level }: { skill: string; level: string | null }) => {
-      const own = [...((person.assessed_skills ?? []) as Skill[])];
-      const k = normalizeKey(skill);
-      const idx = own.findIndex((s) => normalizeKey(s.skill ?? "") === k);
-      if (level === null) {
-        if (idx >= 0) own.splice(idx, 1);
-      } else if (idx >= 0) {
-        own[idx] = { skill: own[idx]!.skill, level };
-      } else {
-        own.push({ skill, level });
-      }
+    mutationFn: async ({ skill, level, evidence }: { skill: string; level: string | null; evidence?: string }) => {
+      const own = updateAssessedCapability(person.assessed_skills ?? [], skill, level, evidence);
       const { error } = await supabase
         .from("people")
         .update({ assessed_skills: own as unknown as never, assessed_at: new Date().toISOString() })
@@ -447,6 +454,7 @@ export function PersonProfile({
     is_leader: false,
     readiness: "unknown",
     attrition_risk: "unknown",
+    prior_experience: "",
   });
 
   function startEdit(section: "basic" | "career") {
@@ -475,6 +483,7 @@ export function PersonProfile({
       is_leader: !!person.is_leader,
       readiness: person.readiness ?? "unknown",
       attrition_risk: person.attrition_risk ?? "unknown",
+      prior_experience: (person.prior_experience ?? []).join("\n"),
     });
     setEditing(section);
   }
@@ -541,7 +550,9 @@ export function PersonProfile({
           is_leader: form.is_leader,
           readiness: form.readiness,
           attrition_risk: form.attrition_risk,
+          prior_experience: form.prior_experience.split("\n").map((line) => line.trim()).filter(Boolean),
         };
+        cmp(text("相关经历", "Relevant experience"), (person.prior_experience ?? []).join("\n"), form.prior_experience.trim());
         cmp(t("importance.label"), person.importance ?? "auto", form.importance);
         cmp(t("importance.isLeader"), person.is_leader ? t("common.yes") : t("common.no"), form.is_leader ? t("common.yes") : t("common.no"));
         cmp(t("sheet.person.readiness"), readinessLabelOf(t, person.readiness ?? "unknown"), readinessLabelOf(t, form.readiness));
@@ -809,6 +820,14 @@ export function PersonProfile({
             )}
           </div>
 
+          <Tabs value={["overview", "experience", "achievements", "match"].includes(profileTab) ? profileTab : "overview"} onValueChange={onProfileTab}>
+            <TabsList className="mt-4 h-auto w-full flex-wrap justify-start gap-1 rounded-xl bg-muted/50 p-1">
+              <TabsTrigger className="rounded-full px-3 py-2 text-sm" value="overview">{text("个人概览", "Overview")}</TabsTrigger>
+              <TabsTrigger className="rounded-full px-3 py-2 text-sm" value="experience">{text("相关经历", "Experience")}</TabsTrigger>
+              <TabsTrigger className="rounded-full px-3 py-2 text-sm" value="achievements">{text("成果与发展", "Achievements")}</TabsTrigger>
+              <TabsTrigger className="rounded-full px-3 py-2 text-sm" value="match">{text("人岗匹配", "Position Match")}</TabsTrigger>
+            </TabsList>
+            <TabsContent value="overview" forceMount className="data-[state=inactive]:hidden">
           <Module
             title={t("pp.career.duties")}
             actions={
@@ -900,6 +919,15 @@ export function PersonProfile({
             </div>
           )}
 
+            </TabsContent>
+            <TabsContent value="experience" forceMount className="space-y-3 py-3 data-[state=inactive]:hidden">
+              {editing === "career" ? <div className="space-y-3">
+                <Label htmlFor="person-experience">{text("工作 / 项目经历", "Work / project experience")}</Label>
+                <Textarea id="person-experience" rows={6} value={form.prior_experience} onChange={(e) => setForm({ ...form, prior_experience: e.target.value })} placeholder={text("每行一项：工作或项目、职责、时间、实际成果。", "One entry per line: work or project, responsibilities, dates and actual outcomes.")} />
+                {saveBar}
+              </div> : (person.prior_experience ?? []).length ? <ul className="space-y-3">{person.prior_experience!.map((entry, i) => <li key={i} className="whitespace-pre-line break-words rounded-xl border border-border/60 p-3 text-sm">{entry}</li>)}</ul> : <p className="text-sm text-muted-foreground">{text("尚未记录相关工作或项目经历。", "No relevant work or project experience recorded.")}</p>}
+            </TabsContent>
+            <TabsContent value="achievements" forceMount className="data-[state=inactive]:hidden">
           <Module title={t("pp.career.yearly")} badge={String(yearly.length)}>
             {yearly.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("sheet.person.noPerfRecords")}</p>
@@ -1078,7 +1106,11 @@ export function PersonProfile({
               </ul>
             )}
           </Module>
-
+            </TabsContent>
+            <TabsContent value="match" forceMount className="data-[state=inactive]:hidden">
+              <PersonPositionMatch person={person} roles={roles} selectedRoleId={matchRoleId} onSelectRole={onMatchRole} onOpenRole={onOpenRole} />
+            </TabsContent>
+          </Tabs>
         </div>
 
         {/* ---------- Manager assessment ---------- */}
@@ -1087,6 +1119,12 @@ export function PersonProfile({
             <h2 className="font-display text-lg font-semibold">{t("pp.tab.manager")}</h2>
             <span className="text-[11px] text-muted-foreground">{t("pp.editedBy.mgr")}</span>
           </div>
+          <Tabs value={["capability", "performance"].includes(assessmentTab) ? assessmentTab : "capability"} onValueChange={onAssessmentTab}>
+            <TabsList className="mt-4 h-auto flex-wrap gap-1 rounded-xl bg-muted/50 p-1">
+              <TabsTrigger className="rounded-full px-3 py-2 text-sm" value="capability">{text("个人能力", "Capability")}</TabsTrigger>
+              <TabsTrigger className="rounded-full px-3 py-2 text-sm" value="performance">{text("绩效与成果", "Performance")}</TabsTrigger>
+            </TabsList>
+            <TabsContent value="performance" forceMount className="data-[state=inactive]:hidden">
           <Module
             badge={String((perfRecords.data ?? []).length)}
             title={t("sheet.person.perfRecordTitle")}
@@ -1212,6 +1250,8 @@ export function PersonProfile({
             )}
           </Module>
 
+            </TabsContent>
+            <TabsContent value="capability" forceMount className="data-[state=inactive]:hidden">
           <Module
             badge={String(ownSkills.length)}
             title={t("pp.skill.title")}
@@ -1220,7 +1260,7 @@ export function PersonProfile({
                 variant="outline"
                 size="sm"
                 className="gap-1.5"
-                onClick={() => setSkillOpen((v) => !v)}
+                onClick={() => { setSkillEditing(false); setNewSkill({ skill: "", level: "Proficient", evidence: "" }); setSkillOpen((v) => !v); }}
               >
                 <Plus className="size-4" /> {t("pp.skill.add")}
               </Button>
@@ -1229,12 +1269,16 @@ export function PersonProfile({
             {skillOpen && (
               <div className="mb-4 flex flex-wrap items-end gap-3 rounded-lg border border-border/60 bg-surface-raised/40 p-3">
                 <div className="min-w-[200px] flex-1 space-y-1.5">
-                  <Label>{t("pp.skill.name")}</Label>
+                  <Label htmlFor="person-capability-name">{t("pp.skill.name")}</Label>
                   <Input
+                    id="person-capability-name"
+                    list="position-capability-options"
+                    disabled={skillEditing}
                     value={newSkill.skill}
                     placeholder={t("pp.skill.namePlaceholder")}
                     onChange={(e) => setNewSkill({ ...newSkill, skill: e.target.value })}
                   />
+                  <datalist id="position-capability-options">{[...new Set(roles.flatMap((r) => (r.skills ?? []).map((item) => item.skill)).filter(Boolean))].map((name) => <option key={name} value={name} />)}</datalist>
                 </div>
                 <div className="w-40 space-y-1.5">
                   <Label>{t("pp.skill.level")}</Label>
@@ -1254,16 +1298,20 @@ export function PersonProfile({
                     </SelectContent>
                   </Select>
                 </div>
+                <div className="w-full space-y-1.5">
+                  <Label htmlFor="capability-evidence">{text("能力证据", "Capability evidence")}</Label>
+                  <Textarea id="capability-evidence" rows={3} value={newSkill.evidence} onChange={(e) => setNewSkill({ ...newSkill, evidence: e.target.value })} placeholder={text("实际项目、成果或评估依据", "Actual projects, outcomes or assessment evidence")} />
+                </div>
                 <div className="flex gap-2">
                   <Button
                     size="sm"
                     disabled={!newSkill.skill.trim() || setSkillLevel.isPending}
                     onClick={() =>
                       setSkillLevel.mutate(
-                        { skill: newSkill.skill.trim(), level: newSkill.level },
+                        { skill: newSkill.skill.trim(), level: newSkill.level, evidence: newSkill.evidence },
                         {
                           onSuccess: () => {
-                            setNewSkill({ skill: "", level: "Proficient" });
+                            setNewSkill({ skill: "", level: "Proficient", evidence: "" });
                             setSkillOpen(false);
                           },
                         },
@@ -1287,8 +1335,9 @@ export function PersonProfile({
                     key={s.skill}
                     className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 bg-surface-raised/40 px-3 py-2"
                   >
-                    <span className="text-sm">{s.skill}</span>
+                    <div className="min-w-0 flex-1"><p className="break-words text-sm font-medium">{s.skill}</p>{s.evidence && <p className="mt-1 whitespace-pre-line break-words text-sm text-foreground/75">{s.evidence}</p>}</div>
                     {!canMgr ? <span className="text-xs text-muted-foreground">{s.level}</span> : <span className="flex items-center gap-2">
+                      <Button size="sm" variant="ghost" aria-label={`${text("编辑能力证据", "Edit capability evidence")}: ${s.skill}`} onClick={() => { setSkillEditing(true); setNewSkill({ skill: s.skill, level: s.level, evidence: s.evidence ?? "" }); setSkillOpen(true); }}><Pencil className="size-3.5" /></Button>
                       <Select
                         value={s.level ?? "Proficient"}
                         onValueChange={(v) =>
@@ -1331,7 +1380,7 @@ export function PersonProfile({
           </Module>
 
           {role && (
-            <Module title={t("sheet.person.carriedCapabilities")}>
+            <Module title={t("sheet.person.carriedCapabilities")} collapsible defaultOpen={false}>
               {carried.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
                   {t("sheet.person.noRelatedCapabilities")}
@@ -1370,6 +1419,8 @@ export function PersonProfile({
               )}
             </Module>
           )}
+            </TabsContent>
+          </Tabs>
         </div>
       </div>
 
