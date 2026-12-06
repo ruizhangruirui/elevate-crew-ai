@@ -23,6 +23,7 @@ export const sheetsDict: Dict = {
   "sheet.role.leadership": { zh: "Leadership", en: "Leadership" },
   "sheet.role.experience": { zh: "经验要求", en: "Experience Requirements" },
   "sheet.role.skillRequirements": { zh: "技能要求", en: "Skill Requirements" },
+  "sheet.role.jdTitle": { zh: "岗位描述（JD）", en: "Job Description" },
   "sheet.role.overviewTab": { zh: "概览", en: "Overview" },
   "sheet.role.strategicTab": { zh: "战略", en: "Strategic" },
   "sheet.role.positionOverview": { zh: "岗位概览", en: "Position Overview" },

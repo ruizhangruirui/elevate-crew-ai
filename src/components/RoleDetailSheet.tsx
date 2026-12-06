@@ -60,12 +60,13 @@ function TagList({ items, empty }: { items: string[]; empty?: string }) {
   );
 }
 
-type ProfileSection = "overview" | "capability" | "success" | "strategic";
+type ProfileSection = "overview" | "jd" | "capability" | "success" | "strategic";
 
 function ProfileSectionTabs({ value, onChange }: { value: ProfileSection | null; onChange: (value: ProfileSection) => void }) {
   const { t } = useI18n();
   const sections: { id: ProfileSection; label: string }[] = [
     { id: "overview", label: t("sheet.role.overviewTab") },
+    { id: "jd", label: "JD" },
     { id: "capability", label: t("sheet.role.capability") },
     { id: "success", label: t("sheet.role.successProfile") },
     { id: "strategic", label: t("sheet.role.strategicTab") },
@@ -336,7 +337,14 @@ function RoleDetailContent({
                       <Fact label={t("sheet.role.targetLevel")} value={`${role.level_min}–${role.level_max}`} />
                       <Fact label={t("sheet.role.targetCount")} value={role.target_count} />
                     </div>
-                    <p className="mt-3 whitespace-pre-line break-words border-t border-border/60 pt-3 text-sm leading-relaxed text-muted-foreground">
+
+                  </section>
+                )}
+
+                {profileSection === "jd" && (
+                  <section id="role-profile-jd" className="mt-6">
+                    <h3 className="mb-4 font-display text-lg font-semibold">{t("sheet.role.jdTitle")}</h3>
+                    <p className="whitespace-pre-line break-words text-sm leading-relaxed text-foreground">
                       {role.description || t("sheet.role.noDescription")}
                     </p>
                   </section>
@@ -805,9 +813,14 @@ function EditRoleForm({ role, initialDraft, onDone }: { role: Role; initialDraft
                 <Input type="number" value={form.target_count} onChange={(e) => setForm({ ...form, target_count: e.target.value })} />
               </div>
             </div>
+          </div>
+        )}
+
+        {section === "jd" && (
+          <div id="role-profile-jd" className="card-glass p-4">
             <div className="space-y-2">
-              <Label>{t("sheet.role.editRoleDesc")}</Label>
-              <Textarea rows={4} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+              <Label htmlFor="role-jd-description">{t("sheet.role.jdTitle")}</Label>
+              <Textarea id="role-jd-description" rows={10} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
               <div className="flex flex-wrap items-center gap-2">
                 <ConfirmAction title={t("sheet.role.confirmRegenTitle")} description={t("sheet.role.confirmRegenDesc1")} confirmLabel={t("sheet.role.aiGenerateProfile")} onConfirm={() => generate.mutate()}>
                   <Button variant="outline" size="sm" disabled={!form.description.trim() || !form.title.trim() || generate.isPending} className="gap-1.5">
