@@ -102,7 +102,10 @@ Variable guidance:
 - `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` are available to browser code (cloud mode).
 - `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` are used by server-side integrations in cloud mode only.
 - `LOVABLE_API_KEY` is required for AI features that call the Lovable AI Gateway.
-- If migrating away from Lovable credits or Lovable AI Gateway, replace `src/lib/ai-gateway.server.ts` with an internal AI gateway or direct OpenAI-compatible provider before production cutover.
+- Own-provider AI is supported without replacing the adapter: configure `AI_BASE_URL` (the API root, not a full operation URL), `AI_API_KEY` and `AI_MODEL` on the company server. The existing OpenAI picker uses this configuration; `OPENAI_API_KEY` is also accepted as the key.
+- A second internal provider uses `HUAWEI_AI_BASE_URL`, `HUAWEI_AI_API_KEY` and `HUAWEI_AI_MODEL`. Keep keys in server secrets, never browser configuration or committed files.
+- Custom endpoints (including Qwen/DeepSeek-compatible services) default to streamed `/chat/completions`, with JSON instructions and local field/type validation. This avoids assuming support for OpenAI's Responses-only reasoning and strict-schema parameters. Native OpenAI and Lovable Gateway retain their existing Responses requests and model selections.
+- Optional `AI_API_STYLE=responses` or `HUAWEI_AI_API_STYLE=responses` retains Responses for a custom service that supports it; `chat` explicitly selects Chat Completions. There is no automatic endpoint fallback or inference replay.
 
 ## Local Development
 

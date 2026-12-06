@@ -1,3 +1,5 @@
+- [x] Add Qwen/DeepSeek-compatible streamed Chat Completions for custom AI endpoints, with local required-field validation and unchanged model selection; preserve native OpenAI/Gateway Responses.
+- [ ] Verify position-profile generation against the user's real Qwen/DeepSeek services (blocked: model/service configuration and company-deployment access unavailable here; cloud has neither provider key).
 - [x] Fix profile editing to retain the selected module. Desktop/mobile browser fixtures verified capability name/level/priority, strategic fields, success outcomes, cross-section draft retention, save payload/readback and cancel; 19 regressions passed. Real app-owned save remains unverified below.
 - [x] Match the supplied Role Profile reference: identity/status header, pill section selectors, two-column facts and collapsed existing coverage/assessment. Desktop/mobile fixture checks and 19 regressions passed.
 - [x] User clarified JD is a separate module: move existing description/editor into its own pill tab alongside four profile sections. Desktop/mobile fixture checks verified read/edit separation and retained unsaved input; 19 regressions passed.

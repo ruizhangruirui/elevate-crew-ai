@@ -47,7 +47,8 @@ export function configuredAiProviders(): AiProvider[] {
 }
 
 /**
- * Calls an OpenAI-compatible Responses API and returns strict JSON output.
+ * Uses Responses for native OpenAI/Gateway, chat completions with local schema
+ * validation for custom compatible providers (explicit API-style overrides supported).
  * Always streams (reasoning models can run for minutes) and accumulates the deltas.
  */
 export async function generateStructured<T>({
@@ -67,6 +68,14 @@ export async function generateStructured<T>({
 }): Promise<T> {
   const config = aiConfig(provider);
   const usedModel = model || config.model;
+
+  // Qwen/DeepSeek and internal compatible endpoints cannot be assumed to
+  // support OpenAI Responses parameters. Keep native OpenAI/Gateway unchanged.
+  const apiStyle = provider === "huawei" ? process.env["HUAWEI_AI_API_STYLE"] : process.env["AI_API_STYLE"];
+  if (!config.isLovableGateway && (apiStyle === "chat" || (config.baseURL !== OPENAI_BASE_URL && apiStyle !== "responses"))) {
+    const { generateCompatibleStructured } = await import("./ai-compatible.server");
+    return generateCompatibleStructured<T>({ ...config, model: usedModel, system, input, schema });
+  }
 
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
