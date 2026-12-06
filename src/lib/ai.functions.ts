@@ -17,7 +17,10 @@ export type RoleProfileDraft = {
   knowledge: string[];
   leadership: string[];
   experience: string[];
-  skills: { skill: string; level: string }[];
+  skills: { skill: string; level: string; priority: string }[];
+  expected_outcomes_6m: string[];
+  expected_outcomes_12m: string[];
+  assessment_dimensions: string[];
   kpa: string;
   recommended_action: string[];
 };
@@ -80,7 +83,7 @@ export const generateRoleProfile = createServerFn({ method: "POST" })
         `岗位描述：${sourceRole.description}`,
         `目标级别：${sourceRole.level_min}-${sourceRole.level_max}`,
         `关键度：${role.criticality}`,
-        "请生成：专业领域(domains)、关键知识(knowledge)、领导力要求(leadership)、经验要求(experience)、技能要求(skills，level 取 Expert/Advanced/Proficient 之一)、关键绩效领域(kpa，一句话)、建议行动(recommended_action)。",
+        "请生成：专业领域(domains)、关键知识(knowledge)、领导力要求(leadership)、经验要求(experience)、所需能力(skills，skill 为能力名，level 取 Expert/Advanced/Proficient，priority 取 High/Medium/Low)、6 个月成果(expected_outcomes_6m)、12 个月成果(expected_outcomes_12m)、评估维度(assessment_dimensions)、关键绩效领域(kpa，一句话)、建议行动(recommended_action)。",
       ].join("\n"),
       schema: {
         type: "object",
@@ -91,6 +94,9 @@ export const generateRoleProfile = createServerFn({ method: "POST" })
           "leadership",
           "experience",
           "skills",
+          "expected_outcomes_6m",
+          "expected_outcomes_12m",
+          "assessment_dimensions",
           "kpa",
           "recommended_action",
         ],
@@ -104,13 +110,17 @@ export const generateRoleProfile = createServerFn({ method: "POST" })
             items: {
               type: "object",
               additionalProperties: false,
-              required: ["skill", "level"],
+              required: ["skill", "level", "priority"],
               properties: {
                 skill: { type: "string" },
                 level: { type: "string", enum: ["Expert", "Advanced", "Proficient"] },
+                priority: { type: "string", enum: ["High", "Medium", "Low"] },
               },
             },
           },
+          expected_outcomes_6m: strArray,
+          expected_outcomes_12m: strArray,
+          assessment_dimensions: strArray,
           kpa: { type: "string" },
           recommended_action: strArray,
         },

@@ -19,7 +19,7 @@ export type Direction = {
   archived: boolean;
 };
 
-export type Skill = { skill: string; level: string };
+export type Skill = { skill: string; level: string; priority?: string | null };
 
 export type Role = {
   id: string;
@@ -51,6 +51,19 @@ export type Role = {
   approval_status?: string;
   approval_request?: ApprovalRequest | null;
   requested_by?: string | null;
+  job_family?: string | null;
+  seniority?: string | null;
+  department?: string | null;
+  position_type?: string | null;
+  position_status?: string;
+  position_criticality?: string | null;
+  talent_scarcity?: string | null;
+  replacement_difficulty?: string | null;
+  time_to_competence?: string | null;
+  succession_required?: boolean | null;
+  expected_outcomes_6m?: string[];
+  expected_outcomes_12m?: string[];
+  assessment_dimensions?: string[];
 };
 
 export type ApprovalRequest =

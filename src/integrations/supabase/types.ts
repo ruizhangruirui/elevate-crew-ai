@@ -1421,15 +1421,20 @@ export type Database = {
           approval_request: Json | null
           approval_status: string
           archived: boolean
+          assessment_dimensions: string[]
           contract_type: string
           created_at: string
           criticality: string
+          department: string | null
           description: string | null
           direction_id: string
           domains: string[]
           employment_mode: string | null
+          expected_outcomes_12m: string[]
+          expected_outcomes_6m: string[]
           experience: string[]
           id: string
+          job_family: string | null
           job_title: string | null
           knowledge: string[]
           kpa: string | null
@@ -1438,15 +1443,23 @@ export type Database = {
           level_min: number
           location: string | null
           org_node_id: string | null
+          position_criticality: string | null
+          position_status: string
+          position_type: string | null
           recommended_action: string[]
           recruiter_person_id: string | null
           recruiting_archived: boolean
           recruiting_only: boolean
+          replacement_difficulty: string | null
           requested_by: string | null
+          seniority: string | null
           skills: NonNullable<Json>
           sort_order: number
+          succession_required: boolean | null
           supervisor_person_id: string | null
+          talent_scarcity: string | null
           target_count: number
+          time_to_competence: string | null
           title: string
           updated_at: string
           visible_to_person_ids: string[]
@@ -1456,15 +1469,20 @@ export type Database = {
           approval_request?: Json | null
           approval_status?: string
           archived?: boolean
+          assessment_dimensions?: string[]
           contract_type?: string
           created_at?: string
           criticality?: string
+          department?: string | null
           description?: string | null
           direction_id: string
           domains?: string[]
           employment_mode?: string | null
+          expected_outcomes_12m?: string[]
+          expected_outcomes_6m?: string[]
           experience?: string[]
           id?: string
+          job_family?: string | null
           job_title?: string | null
           knowledge?: string[]
           kpa?: string | null
@@ -1473,15 +1491,23 @@ export type Database = {
           level_min?: number
           location?: string | null
           org_node_id?: string | null
+          position_criticality?: string | null
+          position_status?: string
+          position_type?: string | null
           recommended_action?: string[]
           recruiter_person_id?: string | null
           recruiting_archived?: boolean
           recruiting_only?: boolean
+          replacement_difficulty?: string | null
           requested_by?: string | null
+          seniority?: string | null
           skills?: NonNullable<Json>
           sort_order?: number
+          succession_required?: boolean | null
           supervisor_person_id?: string | null
+          talent_scarcity?: string | null
           target_count?: number
+          time_to_competence?: string | null
           title: string
           updated_at?: string
           visible_to_person_ids?: string[]
@@ -1490,15 +1516,20 @@ export type Database = {
           approval_request?: Json | null
           approval_status?: string
           archived?: boolean
+          assessment_dimensions?: string[]
           contract_type?: string
           created_at?: string
           criticality?: string
+          department?: string | null
           description?: string | null
           direction_id?: string
           domains?: string[]
           employment_mode?: string | null
+          expected_outcomes_12m?: string[]
+          expected_outcomes_6m?: string[]
           experience?: string[]
           id?: string
+          job_family?: string | null
           job_title?: string | null
           knowledge?: string[]
           kpa?: string | null
@@ -1507,15 +1538,23 @@ export type Database = {
           level_min?: number
           location?: string | null
           org_node_id?: string | null
+          position_criticality?: string | null
+          position_status?: string
+          position_type?: string | null
           recommended_action?: string[]
           recruiter_person_id?: string | null
           recruiting_archived?: boolean
           recruiting_only?: boolean
+          replacement_difficulty?: string | null
           requested_by?: string | null
+          seniority?: string | null
           skills?: NonNullable<Json>
           sort_order?: number
+          succession_required?: boolean | null
           supervisor_person_id?: string | null
+          talent_scarcity?: string | null
           target_count?: number
+          time_to_competence?: string | null
           title?: string
           updated_at?: string
           visible_to_person_ids?: string[]

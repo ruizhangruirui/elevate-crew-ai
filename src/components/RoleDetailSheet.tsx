@@ -5,9 +5,10 @@ import { VisibleToPicker } from "@/components/VisibleToPicker";
 import { useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { UserPlus, UserMinus, Pencil, Sparkles, Loader2, Search, Layers3, BookOpen, Compass, BriefcaseBusiness, type LucideIcon } from "lucide-react";
+import { UserPlus, UserMinus, Pencil, Sparkles, Loader2, Search, BriefcaseBusiness, ChevronDown, Plus, Trash2 } from "lucide-react";
 import { db as supabase } from "@/lib/db-client";
-import { coverageOf, criticalityLabel, type Person, type Role, type Skill } from "@/lib/talent";
+import { coverageOf, type Person, type Role, type Skill } from "@/lib/talent";
+import { CAPABILITY_LEVELS, PRIORITY_LEVELS, normalizeCapabilities, positionCriticalityOf } from "@/lib/role-profile";
 import { analyzeRoleFit, generateRoleProfile, type AiProvider, type FitResult, type RoleProfileDraft } from "@/lib/ai.functions";
 import { AiProviderSelect } from "@/components/AiProviderSelect";
 import { ConfirmAction } from "@/components/ConfirmAction";
@@ -59,17 +60,54 @@ function TagList({ items, empty }: { items: string[]; empty?: string }) {
   );
 }
 
-function ProfileBlock({ title, items, icon: Icon }: { title: string; items: string[]; icon: LucideIcon }) {
+type ProfileSection = "overview" | "capability" | "success" | "strategic";
+
+function ProfileSectionTabs({ value, onChange }: { value: ProfileSection | null; onChange: (value: ProfileSection) => void }) {
+  const { t } = useI18n();
+  const sections: { id: ProfileSection; label: string }[] = [
+    { id: "overview", label: t("sheet.role.positionOverview") },
+    { id: "capability", label: t("sheet.role.capability") },
+    { id: "success", label: t("sheet.role.successProfile") },
+    { id: "strategic", label: t("sheet.role.strategicProfile") },
+  ];
   return (
-    <div className="card-glass min-w-0 p-3">
-      <div className="flex items-center gap-2">
-        <Icon className="size-4 shrink-0 text-brand-soft" aria-hidden="true" />
-        <h4 className="text-xs font-semibold tracking-normal">{title}</h4>
-      </div>
-      <div className="mt-2">
-        <TagList items={items} />
-      </div>
+    <div className="grid grid-cols-2 gap-2 md:grid-cols-4" role="group" aria-label={t("sheet.role.profile")}>
+      {sections.map((section) => {
+        const selected = value === section.id;
+        return (
+          <button
+            key={section.id}
+            type="button"
+            aria-expanded={selected}
+            aria-controls={`role-profile-${section.id}`}
+            onClick={() => onChange(section.id)}
+            className={`flex min-h-16 items-center justify-between gap-2 rounded-xl border px-3 py-3 text-left text-sm font-semibold transition-colors ${
+              selected
+                ? "border-brand/45 bg-brand/10 text-brand-soft shadow-sm"
+                : "border-border/70 bg-surface/60 text-foreground hover:border-brand/30 hover:bg-brand/5"
+            }`}
+          >
+            <span className="leading-snug">{section.label}</span>
+            <ChevronDown className={`size-4 shrink-0 transition-transform ${selected ? "rotate-180" : ""}`} aria-hidden="true" />
+          </button>
+        );
+      })}
     </div>
+  );
+}
+
+function BulletList({ items }: { items: string[] }) {
+  const { t } = useI18n();
+  if (!items.length) return <p className="text-sm text-muted-foreground">{t("sheet.pendingFill")}</p>;
+  return (
+    <ul className="space-y-2 text-sm leading-relaxed text-foreground">
+      {items.map((item) => (
+        <li key={item} className="flex gap-2">
+          <span className="mt-2 size-1.5 shrink-0 rounded-full bg-brand/60" aria-hidden="true" />
+          <span className="min-w-0 break-words">{item}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -106,6 +144,7 @@ function RoleDetailContent({
 }) {
   const { t, lang } = useI18n();
   const [editing, setEditing] = useState(false);
+  const [profileSection, setProfileSection] = useState<ProfileSection | null>(null);
   const [assignSeat, setAssignSeat] = useState<number | null>(null);
   const [fits, setFits] = useState<FitResult[]>([]);
   const [profileDraft, setProfileDraft] = useState<RoleProfileDraft | null>(null);
@@ -212,7 +251,7 @@ function RoleDetailContent({
 
   return (
     <Sheet open={open} onOpenChange={(value) => {
-      if (!value) { setFits([]); setProfileDraft(null); setEditing(false); }
+      if (!value) { setFits([]); setProfileDraft(null); setEditing(false); setProfileSection(null); }
       onOpenChange(value);
     }}>
       <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
@@ -229,17 +268,6 @@ function RoleDetailContent({
             title={t("sheet.role.profile")}
             actions={
               <div className="flex flex-wrap items-center gap-1.5">
-                <span
-                  className={`rounded-md px-2 py-1 text-[11px] font-medium ${
-                    role.criticality === "strategic_critical"
-                      ? "bg-danger/12 text-danger"
-                      : role.criticality === "critical"
-                        ? "bg-warn/12 text-warn"
-                        : "bg-surface-raised text-muted-foreground"
-                  }`}
-                >
-                  {criticalityLabel[role.criticality] ?? role.criticality}
-                </span>
                 <ConfirmAction
                   title={t("sheet.role.confirmRegenTitle")}
                   description={
@@ -281,40 +309,72 @@ function RoleDetailContent({
               />
             ) : (
               <>
-                <p className="whitespace-pre-line break-words text-sm leading-relaxed text-muted-foreground">
-                  {role.description || t("sheet.role.noDescription")}
-                </p>
-                <div className="mt-3 grid grid-cols-2 gap-y-1 divide-x divide-border/60 rounded-lg border border-border/60 bg-surface/60 sm:grid-cols-3">
-                  <Fact label={t("sheet.role.direction")} value={directionTitle} />
-                  <Fact label={t("pp.f.offerTitle")} value={role.job_title || "—"} />
-                  <Fact label={t("sheet.role.targetLevel")} value={`${role.level_min}–${role.level_max}`} />
-                </div>
+                <ProfileSectionTabs
+                  value={profileSection}
+                  onChange={(section) => setProfileSection((current) => current === section ? null : section)}
+                />
 
-                <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
-                  <ProfileBlock title={t("sheet.role.domains")} items={role.domains} icon={Layers3} />
-                  <ProfileBlock title={t("sheet.role.knowledge")} items={role.knowledge} icon={BookOpen} />
-                  <ProfileBlock title="Leadership" items={role.leadership} icon={Compass} />
-                  <ProfileBlock title={t("sheet.role.experience")} items={role.experience} icon={BriefcaseBusiness} />
-                </div>
-
-                <div className="mt-4">
-                  <p className="text-xs font-semibold">{t("sheet.role.skillRequirements")}</p>
-                  {role.skills.length ? (
-                    <div className="mt-1.5 grid gap-1.5 sm:grid-cols-2">
-                      {role.skills.map((s) => (
-                        <div
-                          key={s.skill}
-                          className="flex min-w-0 items-center justify-between gap-2 border-b border-border/50 px-1 py-2 text-xs"
-                        >
-                          <span className="min-w-0 break-words text-muted-foreground">{s.skill}</span>
-                          <strong className="flex size-6 shrink-0 items-center justify-center rounded-md bg-brand/10 font-display tracking-normal text-brand-soft">{s.level}</strong>
-                        </div>
-                      ))}
+                {profileSection === "overview" && (
+                  <section id="role-profile-overview" className="card-glass mt-3 p-4">
+                    <div className="grid grid-cols-2 gap-y-2 sm:grid-cols-3">
+                      <Fact label={t("sheet.role.jobFamily")} value={role.job_family || "—"} />
+                      <Fact label={t("sheet.role.seniority")} value={role.seniority || "—"} />
+                      <Fact label={t("sheet.role.department")} value={role.department || "—"} />
+                      <Fact label={t("sheet.role.positionType")} value={role.position_type || "—"} />
+                      <Fact label={t("sheet.role.positionStatus")} value={role.position_status || "Active"} />
+                      <Fact label={t("pp.f.offerTitle")} value={role.job_title || "—"} />
+                      <Fact label={t("sheet.role.targetLevel")} value={`${role.level_min}–${role.level_max}`} />
+                      <Fact label={t("sheet.role.targetCount")} value={role.target_count} />
                     </div>
-                  ) : (
-                    <p className="mt-2 text-xs text-muted-foreground">{t("sheet.pendingFill")}</p>
-                  )}
-                </div>
+                    <p className="mt-3 whitespace-pre-line break-words border-t border-border/60 pt-3 text-sm leading-relaxed text-muted-foreground">
+                      {role.description || t("sheet.role.noDescription")}
+                    </p>
+                  </section>
+                )}
+
+                {profileSection === "capability" && (
+                  <section id="role-profile-capability" className="card-glass mt-3 overflow-hidden">
+                    <div className="grid grid-cols-[minmax(0,1fr)_92px_72px] gap-2 border-b border-border/60 bg-brand/5 px-4 py-3 text-[11px] font-semibold text-muted-foreground">
+                      <span>{t("sheet.role.requiredCapabilities")}</span>
+                      <span>{t("sheet.role.capabilityLevel")}</span>
+                      <span>{t("sheet.role.priority")}</span>
+                    </div>
+                    {normalizeCapabilities(role.skills).length ? normalizeCapabilities(role.skills).map((capability, index) => (
+                      <div key={`${capability.skill}-${index}`} className="grid grid-cols-[minmax(0,1fr)_92px_72px] items-center gap-2 border-b border-border/50 px-4 py-3 text-sm last:border-b-0">
+                        <span className="min-w-0 break-words font-medium">{capability.skill}</span>
+                        <span className="text-muted-foreground">{capability.level}</span>
+                        <span className={capability.priority === "High" ? "font-medium text-danger" : "text-muted-foreground"}>{capability.priority || "—"}</span>
+                      </div>
+                    )) : <p className="p-4 text-sm text-muted-foreground">{t("sheet.pendingFill")}</p>}
+                  </section>
+                )}
+
+                {profileSection === "success" && (
+                  <section id="role-profile-success" className="card-glass mt-3 grid gap-5 p-4 sm:grid-cols-3">
+                    <div>
+                      <h4 className="mb-3 text-sm font-semibold">{t("sheet.role.outcomes6m")}</h4>
+                      <BulletList items={role.expected_outcomes_6m ?? []} />
+                    </div>
+                    <div>
+                      <h4 className="mb-3 text-sm font-semibold">{t("sheet.role.outcomes12m")}</h4>
+                      <BulletList items={role.expected_outcomes_12m ?? []} />
+                    </div>
+                    <div>
+                      <h4 className="mb-3 text-sm font-semibold">{t("sheet.role.assessmentDimensions")}</h4>
+                      <BulletList items={role.assessment_dimensions ?? []} />
+                    </div>
+                  </section>
+                )}
+
+                {profileSection === "strategic" && (
+                  <section id="role-profile-strategic" className="card-glass mt-3 grid grid-cols-2 gap-y-2 p-2 sm:grid-cols-3">
+                    <Fact label={t("sheet.role.positionCriticality")} value={positionCriticalityOf(role)} />
+                    <Fact label={t("sheet.role.talentScarcity")} value={role.talent_scarcity || "—"} />
+                    <Fact label={t("sheet.role.replacementDifficulty")} value={role.replacement_difficulty || "—"} />
+                    <Fact label={t("sheet.role.timeToCompetence")} value={role.time_to_competence || "—"} />
+                    <Fact label={t("sheet.role.successionRequired")} value={role.succession_required == null ? "—" : role.succession_required ? t("sheet.role.yes") : t("sheet.role.no")} />
+                  </section>
+                )}
               </>
             )}
           </Module>
@@ -548,6 +608,7 @@ function EditRoleForm({ role, initialDraft, onDone }: { role: Role; initialDraft
   const { t, lang } = useI18n();
   const runProfile = useServerFn(generateRoleProfile);
   const [aiProvider, setAiProvider] = useState<AiProvider | undefined>(undefined);
+  const [section, setSection] = useState<ProfileSection>("overview");
   const [form, setForm] = useState({
     title: role.title,
     job_title: role.job_title ?? "",
@@ -556,11 +617,24 @@ function EditRoleForm({ role, initialDraft, onDone }: { role: Role; initialDraft
     level_max: String(role.level_max),
     target_count: String(role.target_count),
     criticality: role.criticality,
+    job_family: role.job_family ?? "",
+    seniority: role.seniority ?? "",
+    department: role.department ?? "",
+    position_type: role.position_type ?? "",
+    position_status: role.position_status ?? "Active",
+    position_criticality: positionCriticalityOf(role),
+    talent_scarcity: role.talent_scarcity ?? "",
+    replacement_difficulty: role.replacement_difficulty ?? "",
+    time_to_competence: role.time_to_competence ?? "",
+    succession_required: role.succession_required == null ? "" : role.succession_required ? "yes" : "no",
+    capabilities: normalizeCapabilities(initialDraft?.skills ?? role.skills),
+    expected_outcomes_6m: toLines(initialDraft?.expected_outcomes_6m ?? role.expected_outcomes_6m ?? []),
+    expected_outcomes_12m: toLines(initialDraft?.expected_outcomes_12m ?? role.expected_outcomes_12m ?? []),
+    assessment_dimensions: toLines(initialDraft?.assessment_dimensions ?? role.assessment_dimensions ?? []),
     domains: toLines(initialDraft?.domains ?? role.domains),
     knowledge: toLines(initialDraft?.knowledge ?? role.knowledge),
     leadership: toLines(initialDraft?.leadership ?? role.leadership),
     experience: toLines(initialDraft?.experience ?? role.experience),
-    skills: (initialDraft?.skills ?? role.skills).map((s) => `${s.skill}: ${s.level}`).join("\n"),
     kpa: initialDraft?.kpa ?? role.kpa ?? "",
     recommended_action: toLines(initialDraft?.recommended_action ?? role.recommended_action),
   });
@@ -574,9 +648,13 @@ function EditRoleForm({ role, initialDraft, onDone }: { role: Role; initialDraft
       setForm((current) => ({ ...current,
         domains: toLines(draft.domains), knowledge: toLines(draft.knowledge),
         leadership: toLines(draft.leadership), experience: toLines(draft.experience),
-        skills: draft.skills.map((skill) => `${skill.skill}: ${skill.level}`).join("\n"),
+        capabilities: normalizeCapabilities(draft.skills),
+        expected_outcomes_6m: toLines(draft.expected_outcomes_6m),
+        expected_outcomes_12m: toLines(draft.expected_outcomes_12m),
+        assessment_dimensions: toLines(draft.assessment_dimensions),
         kpa: draft.kpa, recommended_action: toLines(draft.recommended_action),
       }));
+      setSection("capability");
       toast.success(t("sheet.role.aiProfileGenerated"));
     },
     onError: (error: Error) => toast.error(error.message),
@@ -584,10 +662,7 @@ function EditRoleForm({ role, initialDraft, onDone }: { role: Role; initialDraft
 
   const save = useMutation({
     mutationFn: async () => {
-      const skills: Skill[] = fromLines(form.skills.replace(/,/g, "\n")).map((line) => {
-        const [skill, level] = line.split(/[:：]/);
-        return { skill: (skill ?? "").trim(), level: (level ?? "Advanced").trim() };
-      });
+      const capabilities = normalizeCapabilities(form.capabilities);
       const { error } = await supabase
         .from("roles")
         .update({
@@ -598,11 +673,24 @@ function EditRoleForm({ role, initialDraft, onDone }: { role: Role; initialDraft
           level_max: Number(form.level_max),
           target_count: Number(form.target_count),
           criticality: form.criticality,
+          job_family: form.job_family.trim() || null,
+          seniority: form.seniority.trim() || null,
+          department: form.department.trim() || null,
+          position_type: form.position_type.trim() || null,
+          position_status: form.position_status,
+          position_criticality: form.position_criticality || null,
+          talent_scarcity: form.talent_scarcity || null,
+          replacement_difficulty: form.replacement_difficulty || null,
+          time_to_competence: form.time_to_competence.trim() || null,
+          succession_required: form.succession_required ? form.succession_required === "yes" : null,
+          expected_outcomes_6m: fromLines(form.expected_outcomes_6m),
+          expected_outcomes_12m: fromLines(form.expected_outcomes_12m),
+          assessment_dimensions: fromLines(form.assessment_dimensions),
           domains: fromLines(form.domains),
           knowledge: fromLines(form.knowledge),
           leadership: fromLines(form.leadership),
           experience: fromLines(form.experience),
-          skills: skills as unknown as never,
+          skills: capabilities as unknown as never,
           kpa: form.kpa || null,
           recommended_action: fromLines(form.recommended_action),
         })
@@ -616,109 +704,206 @@ function EditRoleForm({ role, initialDraft, onDone }: { role: Role; initialDraft
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const updateCapability = (index: number, patch: Partial<Skill>) => {
+    setForm((current) => ({
+      ...current,
+      capabilities: current.capabilities.map((capability, i) => i === index ? { ...capability, ...patch } : capability),
+    }));
+  };
+
+  const prioritySelect = (value: string, onChange: (value: string) => void, allowEmpty = true) => (
+    <Select value={value || "unset"} onValueChange={(next) => onChange(next === "unset" ? "" : next)}>
+      <SelectTrigger><SelectValue placeholder={t("sheet.role.notSet")} /></SelectTrigger>
+      <SelectContent>
+        {allowEmpty && <SelectItem value="unset">{t("sheet.role.notSet")}</SelectItem>}
+        {PRIORITY_LEVELS.map((level) => <SelectItem key={level} value={level}>{level}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  );
+
   return (
     <div className="space-y-4">
       <fieldset disabled={generate.isPending || save.isPending} className="space-y-4">
-      <div className="space-y-2">
-        <Label>{t("sheet.role.editRoleName")}</Label>
-        <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
-      </div>
-      <div className="space-y-2">
-        <Label>{t("pp.f.offerTitle")}</Label>
-        <Input value={form.job_title} placeholder={t("pp.f.offerTitlePh")} onChange={(e) => setForm({ ...form, job_title: e.target.value })} />
-      </div>
-      <div className="space-y-2">
-        <Label>{t("sheet.role.editRoleDesc")}</Label>
-        <Textarea
-          rows={3}
-          value={form.description}
-          onChange={(e) => setForm({ ...form, description: e.target.value })}
-        />
-        <ConfirmAction title={t("sheet.role.confirmRegenTitle")} description={t("sheet.role.confirmRegenDesc1")} confirmLabel={t("sheet.role.aiGenerateProfile")} onConfirm={() => generate.mutate()}>
-          <Button variant="outline" size="sm" disabled={!form.description.trim() || !form.title.trim() || generate.isPending} className="gap-1.5">
-            {generate.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
-            {generate.isPending ? t("sheet.role.analyzing") : t("sheet.role.generateFromDescription")}
-          </Button>
-        </ConfirmAction>
-        <AiProviderSelect value={aiProvider} onChange={setAiProvider} />
-      </div>
-      <div className="grid grid-cols-3 gap-3">
-        <div className="space-y-2">
-          <Label>{t("sheet.role.editMinLevel")}</Label>
-          <Input
-            type="number"
-            value={form.level_min}
-            onChange={(e) => setForm({ ...form, level_min: e.target.value })}
-          />
-        </div>
-        <div className="space-y-2">
-          <Label>{t("sheet.role.editMaxLevel")}</Label>
-          <Input
-            type="number"
-            value={form.level_max}
-            onChange={(e) => setForm({ ...form, level_max: e.target.value })}
-          />
-        </div>
-        <div className="space-y-2">
-          <Label>{t("sheet.role.editTargetCount")}</Label>
-          <Input
-            type="number"
-            value={form.target_count}
-            onChange={(e) => setForm({ ...form, target_count: e.target.value })}
-          />
-        </div>
-      </div>
-      <div className="space-y-2">
-        <Label>{t("sheet.role.editCriticality")}</Label>
-        <Select value={form.criticality} onValueChange={(v) => setForm({ ...form, criticality: v })}>
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="strategic_critical">Strategic Critical</SelectItem>
-            <SelectItem value="critical">Critical</SelectItem>
-            <SelectItem value="important">Important</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-      {(
-        [
-          ["domains", t("sheet.role.domains")],
-          ["knowledge", t("sheet.role.knowledge")],
-          ["leadership", "Leadership"],
-          ["experience", t("sheet.role.experience")],
-          ["recommended_action", t("sheet.role.recommendedAction")],
-        ] as const
-      ).map(([key, label]) => (
-        <div key={key} className="space-y-2">
-          <Label>
-            {label} <span className="text-xs text-muted-foreground">{t("sheet.role.perLineHint")}</span>
-          </Label>
-          <Textarea
-            rows={2}
-            value={form[key]}
-            onChange={(e) => setForm({ ...form, [key]: e.target.value })}
-          />
-        </div>
-      ))}
-      <div className="space-y-2">
-        <Label>
-          {t("sheet.role.skillRequirementsHint")} <span className="text-xs text-muted-foreground">{t("sheet.role.skillLineHint")}</span>
-        </Label>
-        <Textarea
-          rows={3}
-          placeholder={"NPU Dataflow: Expert\nCompiler: Advanced"}
-          value={form.skills}
-          onChange={(e) => setForm({ ...form, skills: e.target.value })}
-        />
-      </div>
-      <div className="space-y-2">
-        <Label>KPA</Label>
-        <Input value={form.kpa} onChange={(e) => setForm({ ...form, kpa: e.target.value })} />
-      </div>
-      <Button onClick={() => save.mutate()} disabled={!form.title.trim() || save.isPending}>
-        {t("sheet.save")}
-      </Button>
+        <ProfileSectionTabs value={section} onChange={setSection} />
+
+        {section === "overview" && (
+          <div id="role-profile-overview" className="card-glass space-y-4 p-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label>{t("sheet.role.editRoleName")}</Label>
+                <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label>{t("pp.f.offerTitle")}</Label>
+                <Input value={form.job_title} placeholder={t("pp.f.offerTitlePh")} onChange={(e) => setForm({ ...form, job_title: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label>{t("sheet.role.jobFamily")}</Label>
+                <Input value={form.job_family} onChange={(e) => setForm({ ...form, job_family: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label>{t("sheet.role.seniority")}</Label>
+                <Input value={form.seniority} placeholder="Senior" onChange={(e) => setForm({ ...form, seniority: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label>{t("sheet.role.department")}</Label>
+                <Input value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label>{t("sheet.role.positionType")}</Label>
+                <Input value={form.position_type} placeholder="Individual Contributor" onChange={(e) => setForm({ ...form, position_type: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label>{t("sheet.role.positionStatus")}</Label>
+                <Select value={form.position_status} onValueChange={(value) => setForm({ ...form, position_status: value })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Active">Active</SelectItem>
+                    <SelectItem value="Inactive">Inactive</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="space-y-2">
+                <Label>{t("sheet.role.editMinLevel")}</Label>
+                <Input type="number" value={form.level_min} onChange={(e) => setForm({ ...form, level_min: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label>{t("sheet.role.editMaxLevel")}</Label>
+                <Input type="number" value={form.level_max} onChange={(e) => setForm({ ...form, level_max: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label>{t("sheet.role.editTargetCount")}</Label>
+                <Input type="number" value={form.target_count} onChange={(e) => setForm({ ...form, target_count: e.target.value })} />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>{t("sheet.role.editRoleDesc")}</Label>
+              <Textarea rows={4} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+              <div className="flex flex-wrap items-center gap-2">
+                <ConfirmAction title={t("sheet.role.confirmRegenTitle")} description={t("sheet.role.confirmRegenDesc1")} confirmLabel={t("sheet.role.aiGenerateProfile")} onConfirm={() => generate.mutate()}>
+                  <Button variant="outline" size="sm" disabled={!form.description.trim() || !form.title.trim() || generate.isPending} className="gap-1.5">
+                    {generate.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
+                    {generate.isPending ? t("sheet.role.analyzing") : t("sheet.role.generateFromDescription")}
+                  </Button>
+                </ConfirmAction>
+                <AiProviderSelect value={aiProvider} onChange={setAiProvider} />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {section === "capability" && (
+          <div id="role-profile-capability" className="card-glass space-y-3 p-4">
+            <div className="hidden grid-cols-[minmax(0,1fr)_120px_105px_36px] gap-2 text-xs font-semibold text-muted-foreground sm:grid">
+              <span>{t("sheet.role.requiredCapabilities")}</span>
+              <span>{t("sheet.role.capabilityLevel")}</span>
+              <span>{t("sheet.role.priority")}</span>
+              <span />
+            </div>
+            {form.capabilities.map((capability, index) => (
+              <div key={index} className="grid grid-cols-2 items-center gap-2 border-b border-border/60 pb-3 last:border-b-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_120px_105px_36px]">
+                <Input
+                  aria-label={t("sheet.role.requiredCapabilities")}
+                  className="col-span-2 sm:col-span-1"
+                  placeholder={t("sheet.role.capabilityName")}
+                  value={capability.skill}
+                  onChange={(e) => updateCapability(index, { skill: e.target.value })}
+                />
+                <Select value={capability.level} onValueChange={(value) => updateCapability(index, { level: value })}>
+                  <SelectTrigger aria-label={t("sheet.role.capabilityLevel")}><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {CAPABILITY_LEVELS.map((level) => <SelectItem key={level} value={level}>{level}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                {prioritySelect(capability.priority ?? "", (value) => updateCapability(index, { priority: value || null }))}
+                <Button type="button" variant="ghost" size="icon" aria-label={t("sheet.role.removeCapability")} onClick={() => setForm((current) => ({ ...current, capabilities: current.capabilities.filter((_, i) => i !== index) }))}>
+                  <Trash2 className="size-4" />
+                </Button>
+              </div>
+            ))}
+            <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => setForm((current) => ({ ...current, capabilities: [...current.capabilities, { skill: "", level: "Advanced", priority: null }] }))}>
+              <Plus className="size-4" /> {t("sheet.role.addCapability")}
+            </Button>
+          </div>
+        )}
+
+        {section === "success" && (
+          <div id="role-profile-success" className="card-glass grid gap-4 p-4 sm:grid-cols-3">
+            {([
+              ["expected_outcomes_6m", t("sheet.role.outcomes6m")],
+              ["expected_outcomes_12m", t("sheet.role.outcomes12m")],
+              ["assessment_dimensions", t("sheet.role.assessmentDimensions")],
+            ] as const).map(([key, label]) => (
+              <div key={key} className="space-y-2">
+                <Label>{label}</Label>
+                <Textarea rows={6} value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
+              </div>
+            ))}
+          </div>
+        )}
+
+        {section === "strategic" && (
+          <div id="role-profile-strategic" className="card-glass grid gap-4 p-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label>{t("sheet.role.positionCriticality")}</Label>
+              {prioritySelect(form.position_criticality, (value) => setForm({ ...form, position_criticality: value }))}
+            </div>
+            <div className="space-y-2">
+              <Label>{t("sheet.role.talentScarcity")}</Label>
+              {prioritySelect(form.talent_scarcity, (value) => setForm({ ...form, talent_scarcity: value }))}
+            </div>
+            <div className="space-y-2">
+              <Label>{t("sheet.role.replacementDifficulty")}</Label>
+              {prioritySelect(form.replacement_difficulty, (value) => setForm({ ...form, replacement_difficulty: value }))}
+            </div>
+            <div className="space-y-2">
+              <Label>{t("sheet.role.timeToCompetence")}</Label>
+              <Input value={form.time_to_competence} placeholder="12 months" onChange={(e) => setForm({ ...form, time_to_competence: e.target.value })} />
+            </div>
+            <div className="space-y-2">
+              <Label>{t("sheet.role.successionRequired")}</Label>
+              <Select value={form.succession_required || "unset"} onValueChange={(value) => setForm({ ...form, succession_required: value === "unset" ? "" : value })}>
+                <SelectTrigger><SelectValue placeholder={t("sheet.role.notSet")} /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="unset">{t("sheet.role.notSet")}</SelectItem>
+                  <SelectItem value="yes">{t("sheet.role.yes")}</SelectItem>
+                  <SelectItem value="no">{t("sheet.role.no")}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>{t("sheet.role.editCriticality")}</Label>
+              <Select value={form.criticality} onValueChange={(value) => setForm({ ...form, criticality: value })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="strategic_critical">Strategic Critical</SelectItem>
+                  <SelectItem value="critical">Critical</SelectItem>
+                  <SelectItem value="important">Important</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        )}
+
+        {section === "capability" && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label>KPA</Label>
+              <Input value={form.kpa} onChange={(e) => setForm({ ...form, kpa: e.target.value })} />
+            </div>
+            <div className="space-y-2">
+              <Label>{t("sheet.role.recommendedAction")}</Label>
+              <Textarea rows={2} value={form.recommended_action} onChange={(e) => setForm({ ...form, recommended_action: e.target.value })} />
+            </div>
+          </div>
+        )}
+
+        <Button onClick={() => save.mutate()} disabled={!form.title.trim() || save.isPending}>
+          {save.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
+          {t("sheet.save")}
+        </Button>
       </fieldset>
     </div>
   );
