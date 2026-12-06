@@ -309,6 +309,8 @@ function RoleDetailContent({
                 key={role.id}
                 role={role}
                 initialDraft={profileDraft}
+                section={profileSection ?? "overview"}
+                onSectionChange={setProfileSection}
                 onDone={() => {
                   setProfileDraft(null);
                   setFits([]);
@@ -639,11 +641,10 @@ const fromLines = (v: string) =>
     .map((s) => s.trim())
     .filter(Boolean);
 
-function EditRoleForm({ role, initialDraft, onDone }: { role: Role; initialDraft: RoleProfileDraft | null; onDone: () => void }) {
+function EditRoleForm({ role, initialDraft, section, onSectionChange, onDone }: { role: Role; initialDraft: RoleProfileDraft | null; section: ProfileSection; onSectionChange: (section: ProfileSection) => void; onDone: () => void }) {
   const { t, lang } = useI18n();
   const runProfile = useServerFn(generateRoleProfile);
   const [aiProvider, setAiProvider] = useState<AiProvider | undefined>(undefined);
-  const [section, setSection] = useState<ProfileSection>("overview");
   const [form, setForm] = useState({
     title: role.title,
     job_title: role.job_title ?? "",
@@ -689,7 +690,7 @@ function EditRoleForm({ role, initialDraft, onDone }: { role: Role; initialDraft
         assessment_dimensions: toLines(draft.assessment_dimensions),
         kpa: draft.kpa, recommended_action: toLines(draft.recommended_action),
       }));
-      setSection("capability");
+      onSectionChange("capability");
       toast.success(t("sheet.role.aiProfileGenerated"));
     },
     onError: (error: Error) => toast.error(error.message),
@@ -746,9 +747,9 @@ function EditRoleForm({ role, initialDraft, onDone }: { role: Role; initialDraft
     }));
   };
 
-  const prioritySelect = (value: string, onChange: (value: string) => void, allowEmpty = true) => (
+  const prioritySelect = (value: string, onChange: (value: string) => void, label: string, allowEmpty = true) => (
     <Select value={value || "unset"} onValueChange={(next) => onChange(next === "unset" ? "" : next)}>
-      <SelectTrigger><SelectValue placeholder={t("sheet.role.notSet")} /></SelectTrigger>
+      <SelectTrigger aria-label={label}><SelectValue placeholder={t("sheet.role.notSet")} /></SelectTrigger>
       <SelectContent>
         {allowEmpty && <SelectItem value="unset">{t("sheet.role.notSet")}</SelectItem>}
         {PRIORITY_LEVELS.map((level) => <SelectItem key={level} value={level}>{level}</SelectItem>)}
@@ -759,7 +760,7 @@ function EditRoleForm({ role, initialDraft, onDone }: { role: Role; initialDraft
   return (
     <div className="space-y-4">
       <fieldset disabled={generate.isPending || save.isPending} className="space-y-4">
-        <ProfileSectionTabs value={section} onChange={setSection} />
+        <ProfileSectionTabs value={section} onChange={onSectionChange} />
 
         {section === "overview" && (
           <div id="role-profile-overview" className="card-glass space-y-4 p-4">
@@ -857,7 +858,7 @@ function EditRoleForm({ role, initialDraft, onDone }: { role: Role; initialDraft
                     {CAPABILITY_LEVELS.map((level) => <SelectItem key={level} value={level}>{level}</SelectItem>)}
                   </SelectContent>
                 </Select>
-                {prioritySelect(capability.priority ?? "", (value) => updateCapability(index, { priority: value || null }))}
+                {prioritySelect(capability.priority ?? "", (value) => updateCapability(index, { priority: value || null }), t("sheet.role.priority"))}
                 <Button type="button" variant="ghost" size="icon" aria-label={t("sheet.role.removeCapability")} onClick={() => setForm((current) => ({ ...current, capabilities: current.capabilities.filter((_, i) => i !== index) }))}>
                   <Trash2 className="size-4" />
                 </Button>
@@ -878,7 +879,7 @@ function EditRoleForm({ role, initialDraft, onDone }: { role: Role; initialDraft
             ] as const).map(([key, label]) => (
               <div key={key} className="space-y-2">
                 <Label>{label}</Label>
-                <Textarea rows={6} value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
+                <Textarea aria-label={label} rows={6} value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
               </div>
             ))}
           </div>
@@ -888,24 +889,24 @@ function EditRoleForm({ role, initialDraft, onDone }: { role: Role; initialDraft
           <div id="role-profile-strategic" className="card-glass grid gap-4 p-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label>{t("sheet.role.positionCriticality")}</Label>
-              {prioritySelect(form.position_criticality, (value) => setForm({ ...form, position_criticality: value }))}
+              {prioritySelect(form.position_criticality, (value) => setForm({ ...form, position_criticality: value }), t("sheet.role.positionCriticality"))}
             </div>
             <div className="space-y-2">
               <Label>{t("sheet.role.talentScarcity")}</Label>
-              {prioritySelect(form.talent_scarcity, (value) => setForm({ ...form, talent_scarcity: value }))}
+              {prioritySelect(form.talent_scarcity, (value) => setForm({ ...form, talent_scarcity: value }), t("sheet.role.talentScarcity"))}
             </div>
             <div className="space-y-2">
               <Label>{t("sheet.role.replacementDifficulty")}</Label>
-              {prioritySelect(form.replacement_difficulty, (value) => setForm({ ...form, replacement_difficulty: value }))}
+              {prioritySelect(form.replacement_difficulty, (value) => setForm({ ...form, replacement_difficulty: value }), t("sheet.role.replacementDifficulty"))}
             </div>
             <div className="space-y-2">
               <Label>{t("sheet.role.timeToCompetence")}</Label>
-              <Input value={form.time_to_competence} placeholder="12 months" onChange={(e) => setForm({ ...form, time_to_competence: e.target.value })} />
+              <Input aria-label={t("sheet.role.timeToCompetence")} value={form.time_to_competence} placeholder="12 months" onChange={(e) => setForm({ ...form, time_to_competence: e.target.value })} />
             </div>
             <div className="space-y-2">
               <Label>{t("sheet.role.successionRequired")}</Label>
               <Select value={form.succession_required || "unset"} onValueChange={(value) => setForm({ ...form, succession_required: value === "unset" ? "" : value })}>
-                <SelectTrigger><SelectValue placeholder={t("sheet.role.notSet")} /></SelectTrigger>
+                <SelectTrigger aria-label={t("sheet.role.successionRequired")}><SelectValue placeholder={t("sheet.role.notSet")} /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="unset">{t("sheet.role.notSet")}</SelectItem>
                   <SelectItem value="yes">{t("sheet.role.yes")}</SelectItem>
